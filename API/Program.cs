@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using API.Middleware;
 using Application.Core;
 using Application.Interfaces;
@@ -23,13 +24,17 @@ builder.Services.AddControllers(
     //    var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
     //    opt.Filters.Add(new AuthorizeFilter(policy));
     //}
-);
+)
+// Leave unset fields out of responses, like Firestore does, so the frontend
+// sees `undefined` rather than `null`.
+.AddJsonOptions(opt =>
+    opt.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<AppDbContext>(opt =>
 {
-    opt.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+    opt.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"));
 });
 
 builder.Services.AddCors();

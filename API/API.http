@@ -1,6 +1,169 @@
-@API_HostAddress = http://localhost:5263
+@API = https://localhost:5001/api
 
-GET {{API_HostAddress}}/weatherforecast/
-Accept: application/json
+# Ids are strings; PUT creates the row under the id you choose (like setDoc).
+@collectionId = col-1
+@itemId = item-1
 
-###
+### ---------- Collections ----------
+
+### getCollections
+GET {{API}}/collections
+
+### addCollection (returns the new id)
+POST {{API}}/collections
+Content-Type: application/json
+
+{
+  "title": "Spanish verbs",
+  "description": "Irregular verbs",
+  "numberOfItems": 0,
+  "dateCreated": "2026-10-11T10:00:00+02:00",
+  "lastModified": "2026-10-11T10:00:00+02:00"
+}
+
+### setCollection / updateCollection
+PUT {{API}}/collections/{{collectionId}}
+Content-Type: application/json
+
+{
+  "title": "Spanish verbs",
+  "starred": true,
+  "categoryId": null,
+  "numberOfItems": 1,
+  "dateCreated": "2026-10-11T10:00:00+02:00",
+  "lastModified": "2026-10-11T10:05:00+02:00"
+}
+
+### deleteCollection
+DELETE {{API}}/collections/{{collectionId}}
+
+### ---------- Categories ----------
+
+### getCategories
+GET {{API}}/categories
+
+### setCategory
+PUT {{API}}/categories/cat-1
+Content-Type: application/json
+
+{
+  "title": "Languages",
+  "color": "#1976D2",
+  "parentId": null,
+  "dateCreated": "2026-10-11T10:00:00+02:00",
+  "lastModified": "2026-10-11T10:00:00+02:00"
+}
+
+### deleteCategory
+DELETE {{API}}/categories/cat-1
+
+### ---------- Learning items ----------
+
+### getLearningItems
+GET {{API}}/learningitems?collectionId={{collectionId}}
+
+### setLearningItem / updateLearningItem
+PUT {{API}}/learningitems/{{itemId}}
+Content-Type: application/json
+
+{
+  "collectionId": "{{collectionId}}",
+  "title": "ser",
+  "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "to be" }] }] },
+  "dateCreated": "2026-10-11T10:00:00+02:00",
+  "lastModified": "2026-10-11T10:00:00+02:00"
+}
+
+### updateLearningItemTitle (leave out titleContent to clear it)
+PATCH {{API}}/learningitems/{{itemId}}/title
+Content-Type: application/json
+
+{
+  "title": "ser (to be)",
+  "titleContent": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "ser", "marks": [{ "type": "bold" }] }, { "type": "text", "text": " (to be)" }] }] },
+  "lastModified": "2026-10-11T10:10:00+02:00"
+}
+
+### updateLearningItemLabels (omitted key = untouched, null = clear)
+PATCH {{API}}/learningitems/{{itemId}}/labels
+Content-Type: application/json
+
+{
+  "priority": 4,
+  "difficulty": null,
+  "lastModified": "2026-10-11T10:15:00+02:00"
+}
+
+### deleteLearningItem
+DELETE {{API}}/learningitems/{{itemId}}
+
+### ---------- Card progress ----------
+
+### getAllCardProgress
+GET {{API}}/cardprogress
+
+### getCardProgress
+GET {{API}}/cardprogress?learningItemId={{itemId}}
+
+### setCardProgress
+PUT {{API}}/cardprogress/progress-1
+Content-Type: application/json
+
+{
+  "learning_item_id": "{{itemId}}",
+  "strength_score": 0.6,
+  "last_reviewed_at": "2026-10-11T10:20:00+02:00",
+  "weighted_attempts": 2.5,
+  "total_attempts": 3
+}
+
+### ---------- Attempt log ----------
+
+### getAttemptLogs
+GET {{API}}/attemptlogs?learningItemId={{itemId}}
+
+### addAttemptLog
+POST {{API}}/attemptlogs
+Content-Type: application/json
+
+{
+  "learning_item_id": "{{itemId}}",
+  "is_correct": true,
+  "ease_score": 3,
+  "created_at": "2026-10-11T10:20:00+02:00"
+}
+
+### deleteAttemptLogsByItemId
+DELETE {{API}}/attemptlogs?learningItemId={{itemId}}
+
+### ---------- Excluded items ----------
+
+### getExcludedItems
+GET {{API}}/excludeditems
+
+### setExcludedItems (batch)
+PUT {{API}}/excludeditems
+Content-Type: application/json
+
+[
+  { "id": "ex-1", "learningItemId": "{{itemId}}", "dateCreated": "2026-10-11T10:00:00+02:00", "lastModified": "2026-10-11T10:00:00+02:00" },
+  { "id": "ex-2", "learningItemId": "item-2", "dateCreated": "2026-10-11T10:00:00+02:00", "lastModified": "2026-10-11T10:00:00+02:00" }
+]
+
+### deleteExcludedItem
+DELETE {{API}}/excludeditems/ex-1
+
+### ---------- Settings ----------
+
+### getContentWidgetSettings (404 = not set yet)
+GET {{API}}/settings/content_widget
+
+### setContentWidgetSettings
+PUT {{API}}/settings/content_widget
+Content-Type: application/json
+
+{
+  "contentCollectionIds": ["{{collectionId}}"],
+  "autoAdvanceSeconds": 8,
+  "lastModified": "2026-10-11T10:00:00+02:00"
+}

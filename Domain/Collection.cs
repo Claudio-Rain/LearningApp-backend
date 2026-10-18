@@ -1,12 +1,14 @@
-using Domain;
+namespace Domain;
 
-public class Collection
+// Mirrors Collection in the frontend's src/database/types.ts.
+public class Collection : Entity
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public required string Name { get; set; }
+    public required string Title { get; set; }
     public string? Description { get; set; }
-    public bool IsDeleted { get; set; } = false;
-    public DateTimeOffset DateCreated { get; set; } = DateTimeOffset.UtcNow;
-    public DateTimeOffset DateUpdated { get; set; } = DateTimeOffset.UtcNow;   
-    public ICollection<LearningItem> LearningItems { get; set; } = [];
+    // null = uncategorized
+    public string? CategoryId { get; set; }
+    public bool? Starred { get; set; }
+    public int NumberOfItems { get; set; }
+    public required string DateCreated { get; set; }
+    public required string LastModified { get; set; }
 }

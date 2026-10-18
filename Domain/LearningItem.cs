@@ -1,13 +1,19 @@
+using System.Text.Json;
+
 namespace Domain;
 
-public class LearningItem
+// Mirrors LearningItem in the frontend's src/database/types.ts.
+public class LearningItem : Entity
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public required string ContentJson { get; set; }
-    public bool IsDeleted { get; set; } = false;
-    public required LearningItemType Type { get; set; }
-    public required int SchemaVersion { get; set; }
-    public DateTimeOffset DateCreated { get; set; } = DateTimeOffset.UtcNow;
-    public DateTimeOffset DateUpdated { get; set; } = DateTimeOffset.UtcNow;    
-    public Guid CollectionId { get; set; }
+    public required string CollectionId { get; set; }
+    // Plain text, always; the flattened TitleContent when there is one.
+    public required string Title { get; set; }
+    // Tiptap JSON, stored as jsonb.
+    public JsonDocument? TitleContent { get; set; }
+    public JsonDocument? Content { get; set; }
+    // 1-5 labels, null until labeled.
+    public int? Priority { get; set; }
+    public int? Difficulty { get; set; }
+    public required string DateCreated { get; set; }
+    public required string LastModified { get; set; }
 }

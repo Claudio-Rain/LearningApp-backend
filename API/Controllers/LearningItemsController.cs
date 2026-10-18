@@ -1,74 +1,90 @@
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Mvc;
-using Persistence;
+using System.Text.Json;
 using Domain;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Linq;
+using Persistence;
 
-namespace API.Controllers
+namespace API.Controllers;
+
+// Mirrors the frontend's src/database/remote/learningItems.ts.
+public class LearningItemsController(AppDbContext context) : BaseApiController
 {
-    public class LearningItemsController : BaseApiController
+    // getLearningItems
+    [HttpGet]
+    public async Task<ActionResult<List<LearningItem>>> GetLearningItems([FromQuery] string collectionId) =>
+        await context.LearningItems.AsNoTracking()
+            .Where(i => i.CollectionId == collectionId)
+            .ToListAsync();
+
+    // addLearningItem: the server picks the id and returns it
+    [HttpPost]
+    public async Task<ActionResult<string>> AddLearningItem(LearningItem item)
     {
-        private readonly AppDbContext _context;
-
-        public LearningItemsController(AppDbContext context)
-        {
-            _context = context;
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> GetLearningItems([FromQuery] string? collectionId)
-        {
-            var q = _context.LearningItems.AsNoTracking().Where(li => !li.IsDeleted);
-            if (!string.IsNullOrEmpty(collectionId)) q = q.Where(li => li.CollectionId.ToString() == collectionId);
-            var items = await q.ToListAsync();
-            return Ok(items);
-        }
-
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetLearningItem(string id)
-        {
-            var item = await _context.LearningItems.FindAsync(id);
-            if (item == null || item.IsDeleted) return NotFound();
-            return Ok(item);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> CreateLearningItem(LearningItem model)
-        {
-            model.DateCreated = DateTimeOffset.UtcNow;
-            model.DateUpdated = DateTimeOffset.UtcNow;
-            _context.LearningItems.Add(model);
-            await _context.SaveChangesAsync();
-            return CreatedAtAction(nameof(GetLearningItem), new { id = model.Id }, model.Id);
-        }
-
-        [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateLearningItem(string id, LearningItem update)
-        {
-            var item = await _context.LearningItems.FindAsync(id);
-            if (item == null || item.IsDeleted) return NotFound();
-
-            item.ContentJson = update.ContentJson;
-            item.Type = update.Type;
-            item.DateUpdated = DateTimeOffset.UtcNow;
-
-            _context.LearningItems.Update(item);
-            await _context.SaveChangesAsync();
-            return NoContent();
-        }
-
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteLearningItem(string id)
-        {
-            var item = await _context.LearningItems.FindAsync(id);
-            if (item == null || item.IsDeleted) return NotFound();
-
-            item.IsDeleted = true;
-            item.DateUpdated = DateTimeOffset.UtcNow;
-            _context.LearningItems.Update(item);
-            await _context.SaveChangesAsync();
-            return NoContent();
-        }
+        item.Id = Guid.NewGuid().ToString();
+        context.LearningItems.Add(item);
+        await context.SaveChangesAsync();
+        return item.Id;
     }
+
+    // setLearningItem / updateLearningItem: create or replace under the client's id
+    [HttpPut("{id}")]
+    public async Task<IActionResult> SetLearningItem(string id, LearningItem item)
+    {
+        item.Id = id;
+        var existing = await context.LearningItems.FindAsync(id);
+        if (existing is null) context.LearningItems.Add(item);
+        else context.Entry(existing).CurrentValues.SetValues(item);
+
+        await context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    public record TitleUpdate(string Title, JsonDocument? TitleContent, string LastModified);
+
+    // updateLearningItemTitle: both halves of the title at once. A missing
+    // titleContent clears it, so an item edited back to plain text doesn't keep
+    // a stale rich title.
+    [HttpPatch("{id}/title")]
+    public async Task<IActionResult> UpdateLearningItemTitle(string id, TitleUpdate update)
+    {
+        var item = await context.LearningItems.FindAsync(id);
+        if (item is null) return NotFound();
+
+        item.Title = update.Title;
+        item.TitleContent = update.TitleContent;
+        item.LastModified = update.LastModified;
+
+        await context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // updateLearningItemLabels: only the labels, never the content. A key left
+    // out keeps its label; null clears it back to unlabeled. That difference is
+    // why the body is read as raw JSON instead of a record.
+    [HttpPatch("{id}/labels")]
+    public async Task<IActionResult> UpdateLearningItemLabels(string id, JsonElement patch)
+    {
+        if (patch.ValueKind != JsonValueKind.Object) return BadRequest("Expected a JSON object");
+
+        var item = await context.LearningItems.FindAsync(id);
+        if (item is null) return NotFound();
+
+        if (patch.TryGetProperty("priority", out var priority)) item.Priority = ReadLabel(priority);
+        if (patch.TryGetProperty("difficulty", out var difficulty)) item.Difficulty = ReadLabel(difficulty);
+        if (patch.TryGetProperty("lastModified", out var lastModified)) item.LastModified = lastModified.GetString()!;
+
+        await context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // deleteLearningItem: like deleteDoc, a missing row is not an error
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteLearningItem(string id)
+    {
+        await context.LearningItems.Where(i => i.Id == id).ExecuteDeleteAsync();
+        return NoContent();
+    }
+
+    private static int? ReadLabel(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Null ? null : value.GetInt32();
 }

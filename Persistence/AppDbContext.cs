@@ -1,50 +1,31 @@
-﻿using Domain;
+using Domain;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Persistence;
 
-public class AppDbContext(DbContextOptions options) : IdentityDbContext(options)
+public class AppDbContext(DbContextOptions options) : IdentityDbContext<User>(options)
 {
     public required DbSet<Collection> Collections { get; set; }
     public required DbSet<LearningItem> LearningItems { get; set; }
+    public required DbSet<Category> Categories { get; set; }
+    public required DbSet<CardProgress> CardProgress { get; set; }
+    public required DbSet<AttemptLog> AttemptLogs { get; set; }
+    public required DbSet<ExcludedItem> ExcludedItems { get; set; }
+    public required DbSet<AppSetting> AppSettings { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<LearningItem>()
-            .HasOne<Collection>()
-            .WithMany(c => c.LearningItems)
-            .HasForeignKey(li => li.CollectionId);
+        // Like Firestore, references between tables are plain ids with no foreign
+        // keys: migrated data may hold orphans, and the frontend already deletes
+        // children itself. Index the ids the frontend queries by.
+        builder.Entity<LearningItem>().HasIndex(i => i.CollectionId);
+        builder.Entity<CardProgress>().HasIndex(p => p.LearningItemId);
+        builder.Entity<AttemptLog>().HasIndex(l => l.LearningItemId);
+        builder.Entity<ExcludedItem>().HasIndex(e => e.LearningItemId);
 
-        builder.Entity<LearningItem>()
-            .HasQueryFilter(li => !li.IsDeleted);
-
-        builder.Entity<Collection>()
-            .HasQueryFilter(c => !c.IsDeleted);
-
-        builder.Entity<LearningItem>(entity =>
-        {
-            entity.Property(e => e.Type)
-                .HasConversion<string>();
-        });
-
-        var dateTimeConverter = new ValueConverter<DateTimeOffset, DateTimeOffset>(
-            v => v.ToUniversalTime(),
-            v => v
-        );
-
-        foreach (var entityType in builder.Model.GetEntityTypes())
-        {
-            foreach (var property in entityType.GetProperties())
-            {
-                if (property.ClrType == typeof(DateTimeOffset))
-                {
-                    property.SetValueConverter(dateTimeConverter);
-                }
-            }
-        }
+        builder.Entity<AppSetting>().HasKey(s => s.Key);
     }
 }

@@ -1,75 +1,46 @@
+using Domain;
 using Microsoft.AspNetCore.Mvc;
-using Persistence;
 using Microsoft.EntityFrameworkCore;
+using Persistence;
 
-namespace API.Controllers
+namespace API.Controllers;
+
+// Mirrors the frontend's src/database/remote/collections.ts.
+public class CollectionsController(AppDbContext context) : BaseApiController
 {
-    [Route("api/[controller]")]
-    [ApiController]
-    public class CollectionsController : ControllerBase
+    // getCollections
+    [HttpGet]
+    public async Task<ActionResult<List<Collection>>> GetCollections() =>
+        await context.Collections.AsNoTracking().ToListAsync();
+
+    // addCollection: the server picks the id and returns it
+    [HttpPost]
+    public async Task<ActionResult<string>> AddCollection(Collection collection)
     {
-        private readonly AppDbContext _context;
+        collection.Id = Guid.NewGuid().ToString();
+        context.Collections.Add(collection);
+        await context.SaveChangesAsync();
+        return collection.Id;
+    }
 
-        public CollectionsController(AppDbContext context)
-        {
-            _context = context;
-        }
+    // setCollection / updateCollection: create or replace under the client's id
+    [HttpPut("{id}")]
+    public async Task<IActionResult> SetCollection(string id, Collection collection)
+    {
+        collection.Id = id;
+        var existing = await context.Collections.FindAsync(id);
+        if (existing is null) context.Collections.Add(collection);
+        else context.Entry(existing).CurrentValues.SetValues(collection);
 
-        [HttpGet]
-        public async Task<IActionResult> GetCollections()
-        {
-            var items = await _context.Collections
-                .AsNoTracking()
-                .Where(c => !c.IsDeleted)
-                .ToListAsync();
+        await context.SaveChangesAsync();
+        return NoContent();
+    }
 
-            return Ok(items);
-        }
-
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetCollection(string id)
-        {
-            var col = await _context.Collections.FindAsync(id);
-            if (col == null || col.IsDeleted) return NotFound();
-            return Ok(col);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> CreateCollection(Collection model)
-        {
-            model.DateCreated = DateTimeOffset.UtcNow;
-            model.DateUpdated = DateTimeOffset.UtcNow;
-            _context.Collections.Add(model);
-            await _context.SaveChangesAsync();
-            return CreatedAtAction(nameof(GetCollection), new { id = model.Id }, model.Id);
-        }
-
-        [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateCollection(string id, Collection update)
-        {
-            var col = await _context.Collections.FindAsync(id);
-            if (col == null || col.IsDeleted) return NotFound();
-
-            col.Name = update.Name;
-            col.Description = update.Description;
-            col.DateUpdated = DateTimeOffset.UtcNow;
-
-            _context.Collections.Update(col);
-            await _context.SaveChangesAsync();
-            return NoContent();
-        }
-
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteCollection(string id)
-        {
-            var col = await _context.Collections.FindAsync(id);
-            if (col == null || col.IsDeleted) return NotFound();
-
-            col.IsDeleted = true;
-            col.DateUpdated = DateTimeOffset.UtcNow;
-            _context.Collections.Update(col);
-            await _context.SaveChangesAsync();
-            return NoContent();
-        }
+    // deleteCollection: like deleteDoc, a missing row is not an error
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteCollection(string id)
+    {
+        await context.Collections.Where(c => c.Id == id).ExecuteDeleteAsync();
+        return NoContent();
     }
 }
