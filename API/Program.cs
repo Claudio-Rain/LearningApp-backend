@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using API.Json;
 using API.Middleware;
 using Application.Core;
 using Application.Interfaces;
@@ -28,7 +29,10 @@ builder.Services.AddControllers(
 // Leave unset fields out of responses, like Firestore does, so the frontend
 // sees `undefined` rather than `null`.
 .AddJsonOptions(opt =>
-    opt.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
+{
+    opt.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+    opt.JsonSerializerOptions.Converters.Add(new JsonDocumentConverter());
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
