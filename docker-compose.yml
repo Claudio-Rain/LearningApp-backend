@@ -6,7 +6,9 @@ services:
       POSTGRES_PASSWORD: secret
       POSTGRES_DB: learningdatabase
     ports:
-      - "5432:5432"
+      # Only this machine; on a shared (e.g. office) network nobody else can
+      # reach the database.
+      - "127.0.0.1:5432:5432"
     volumes:
       - pg-data:/var/lib/postgresql/data
 volumes:

@@ -14,10 +14,63 @@ using Microsoft.EntityFrameworkCore;
 using Persistence;
 using Infrastructure.Services;
 
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+
 using IHtmlSanitizer = Application.Interfaces.IHtmlSanitizer;
 
 
-var builder = WebApplication.CreateBuilder(args);
+// alwaysdata starts the app behind its proxy and says where to listen through
+// the IP and PORT variables; the app must bind exactly there. Locally they are
+// unset and launchSettings.json decides.
+var hostedPort = Environment.GetEnvironmentVariable("PORT");
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    // On the host the process may start in any directory; look for
+    // appsettings*.json (including the server-only appsettings.Production.json
+    // holding the secrets) and wwwroot next to the published DLL instead.
+    ContentRootPath = hostedPort is { Length: > 0 } ? AppContext.BaseDirectory : null,
+});
+
+if (hostedPort is { Length: > 0 } port)
+{
+    var ip = Environment.GetEnvironmentVariable("IP") ?? "0.0.0.0";
+    builder.WebHost.UseUrls($"http://{(ip.Contains(':') ? $"[{ip}]" : ip)}:{port}");
+}
+
+// The largest card is ~18 KB and Firestore caps a document at 1 MB; batches of
+// exclusions or positions stay well under this.
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 4 * 1024 * 1024);
+
+// Behind a proxy every request arrives from the proxy's address; the client's
+// is in X-Forwarded-For. Taking only the last hop (the one the proxy added)
+// means a client can't fake its address to dodge the rate limit.
+builder.Services.Configure<ForwardedHeadersOptions>(opt =>
+{
+    opt.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    opt.ForwardLimit = 1;
+    opt.KnownIPNetworks.Clear();
+    opt.KnownProxies.Clear();
+});
+
+// Per client IP. Generous on purpose: bulk labeling or a first sync sends one
+// request per item, ~1,700 in a burst. This is against floods, not normal use.
+builder.Services.AddRateLimiter(opt =>
+{
+    opt.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    opt.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        RateLimitPartition.GetTokenBucketLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = 2000,
+                TokensPerPeriod = 50,
+                ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+                QueueLimit = 0,
+            }));
+});
 
 builder.Services.AddControllers(
     //opt =>
@@ -72,7 +125,9 @@ builder.Services.Configure<CloudinarySettings>(builder.Configuration
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseMiddleware<ExceptionMiddleware>();
+app.UseRateLimiter();
 // Origins the frontend runs from: Vite dev/preview, Firebase Hosting and the
 // Chrome extension. An entry ending in "*" matches by prefix, since each
 // install of the extension gets its own chrome-extension://<id> origin.
@@ -83,6 +138,13 @@ app.UseCors(x => x.AllowAnyHeader().AllowAnyMethod()
         allowed.EndsWith('*')
             ? origin.StartsWith(allowed[..^1], StringComparison.OrdinalIgnoreCase)
             : string.Equals(origin, allowed, StringComparison.OrdinalIgnoreCase))));
+
+// After CORS, so a rejected request still carries CORS headers and the
+// browser shows the 401 instead of a vague network error.
+app.UseMiddleware<ApiKeyMiddleware>();
+
+// Unauthenticated liveness check for the host's monitoring; reveals nothing.
+app.MapGet("/health", () => Results.Ok("ok"));
 
 app.UseAuthentication();
 app.UseAuthorization();

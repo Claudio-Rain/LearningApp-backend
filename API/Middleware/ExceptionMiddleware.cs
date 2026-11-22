@@ -18,6 +18,12 @@ public class ExceptionMiddleware(ILogger<ExceptionMiddleware> logger, IHostEnvir
         {
             await HandleValidationException(context, ex);
         }
+        // Kestrel's own rejections (body over the size limit, malformed request)
+        // carry the right status, e.g. 413; they aren't server errors.
+        catch (BadHttpRequestException ex)
+        {
+            context.Response.StatusCode = ex.StatusCode;
+        }
         catch (Exception ex)
         {
             await HandleException(context, ex);
