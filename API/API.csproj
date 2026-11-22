@@ -17,7 +17,8 @@
     <PackageReference Include="Swashbuckle.AspNetCore.Filters" Version="10.0.1" />
   </ItemGroup>
 
-  <!-- wwwroot holds an old static build; the deployed API serves no web pages. -->
+  <!-- The web app is built from LearningApp-frontend straight into the
+       publish output by deploy.sh; a stray local wwwroot never ships. -->
   <ItemGroup>
     <Content Update="wwwroot\**" CopyToPublishDirectory="Never" />
   </ItemGroup>

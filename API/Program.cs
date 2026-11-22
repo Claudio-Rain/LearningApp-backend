@@ -155,13 +155,23 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// The web app (LearningApp-frontend's build, placed in wwwroot by deploy.sh).
+// It routes with #hashes, so the server only ever needs "/" → index.html and
+// no SPA fallback: an unknown path, /api ones included, stays a plain 404.
+// Hashed file names (index-AbC123xY.js) never change content, so browsers may
+// keep them for a year; everything else, index.html above all, is revalidated
+// so a deploy shows up on the next load.
+var hashedName = new System.Text.RegularExpressions.Regex(@"-[A-Za-z0-9_-]{8}\.(js|css|woff2?)$");
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+        ctx.Context.Response.Headers.CacheControl = hashedName.IsMatch(ctx.File.Name)
+            ? "public, max-age=31536000, immutable"
+            : "no-cache",
+});
 
 app.MapControllers();
-//app.MapGroup("api").MapIdentityApi<User>(); //api/login
-// app.MapHub<CommentHub>("/comments");
-app.MapFallbackToController("Index", "Fallback");
 
 using var scope = app.Services.CreateScope();
 var services = scope.ServiceProvider;

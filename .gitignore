@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 # Deploy output and the server-only secrets file
 publish/
 appsettings.Production.json
+# Filled by deploy.sh with the web app build; only the placeholder is tracked
+API/wwwroot/*
+!API/wwwroot/.gitkeep
