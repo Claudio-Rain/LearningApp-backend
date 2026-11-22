@@ -33,11 +33,7 @@ public class LearningItemsController(AppDbContext context) : BaseApiController
     public async Task<IActionResult> SetLearningItem(string id, LearningItem item)
     {
         item.Id = id;
-        var existing = await context.LearningItems.FindAsync(id);
-        if (existing is null) context.LearningItems.Add(item);
-        else context.Entry(existing).CurrentValues.SetValues(item);
-
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(item, id);
         return NoContent();
     }
 

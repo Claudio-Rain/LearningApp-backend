@@ -22,11 +22,7 @@ public class SettingsController(AppDbContext context) : ControllerBase
     [HttpPut("{key}")]
     public async Task<IActionResult> Set(string key, JsonDocument value)
     {
-        var setting = await context.AppSettings.FindAsync(key);
-        if (setting is null) context.AppSettings.Add(new AppSetting { Key = key, Value = value });
-        else setting.Value = value;
-
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(new AppSetting { Key = key, Value = value }, key);
         return NoContent();
     }
 }

@@ -73,9 +73,16 @@ builder.Services.Configure<CloudinarySettings>(builder.Configuration
 var app = builder.Build();
 
 app.UseMiddleware<ExceptionMiddleware>();
+// Origins the frontend runs from: Vite dev/preview, Firebase Hosting and the
+// Chrome extension. An entry ending in "*" matches by prefix, since each
+// install of the extension gets its own chrome-extension://<id> origin.
+var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 app.UseCors(x => x.AllowAnyHeader().AllowAnyMethod()
     .AllowCredentials()
-    .WithOrigins("http://localhost:3000", "https://localhost:3000"));
+    .SetIsOriginAllowed(origin => corsOrigins.Any(allowed =>
+        allowed.EndsWith('*')
+            ? origin.StartsWith(allowed[..^1], StringComparison.OrdinalIgnoreCase)
+            : string.Equals(origin, allowed, StringComparison.OrdinalIgnoreCase))));
 
 app.UseAuthentication();
 app.UseAuthorization();

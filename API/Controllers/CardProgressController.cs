@@ -32,11 +32,7 @@ public class CardProgressController(AppDbContext context) : BaseApiController
     public async Task<IActionResult> SetCardProgress(string id, CardProgress progress)
     {
         progress.Id = id;
-        var existing = await context.CardProgress.FindAsync(id);
-        if (existing is null) context.CardProgress.Add(progress);
-        else context.Entry(existing).CurrentValues.SetValues(progress);
-
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(progress, id);
         return NoContent();
     }
 

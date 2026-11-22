@@ -28,11 +28,7 @@ public class ExcludedItemsController(AppDbContext context) : BaseApiController
     public async Task<IActionResult> SetExcludedItem(string id, ExcludedItem item)
     {
         item.Id = id;
-        var existing = await context.ExcludedItems.FindAsync(id);
-        if (existing is null) context.ExcludedItems.Add(item);
-        else context.Entry(existing).CurrentValues.SetValues(item);
-
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(item, id);
         return NoContent();
     }
 
@@ -44,17 +40,19 @@ public class ExcludedItemsController(AppDbContext context) : BaseApiController
         // Last one wins when the same id appears twice.
         var latest = items.GroupBy(i => i.Id).Select(g => g.Last()).ToList();
         var ids = latest.Select(i => i.Id).ToList();
-        var existing = await context.ExcludedItems
-            .Where(e => ids.Contains(e.Id))
-            .ToDictionaryAsync(e => e.Id);
 
-        foreach (var item in latest)
+        await context.SaveRetryingInsertRaceAsync(async () =>
         {
-            if (existing.TryGetValue(item.Id, out var row)) context.Entry(row).CurrentValues.SetValues(item);
-            else context.ExcludedItems.Add(item);
-        }
+            var existing = await context.ExcludedItems
+                .Where(e => ids.Contains(e.Id))
+                .ToDictionaryAsync(e => e.Id);
 
-        await context.SaveChangesAsync();
+            foreach (var item in latest)
+            {
+                if (existing.TryGetValue(item.Id, out var row)) context.Entry(row).CurrentValues.SetValues(item);
+                else context.ExcludedItems.Add(item);
+            }
+        });
         return NoContent();
     }
 

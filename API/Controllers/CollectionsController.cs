@@ -28,11 +28,7 @@ public class CollectionsController(AppDbContext context) : BaseApiController
     public async Task<IActionResult> SetCollection(string id, Collection collection)
     {
         collection.Id = id;
-        var existing = await context.Collections.FindAsync(id);
-        if (existing is null) context.Collections.Add(collection);
-        else context.Entry(existing).CurrentValues.SetValues(collection);
-
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(collection, id);
         return NoContent();
     }
 

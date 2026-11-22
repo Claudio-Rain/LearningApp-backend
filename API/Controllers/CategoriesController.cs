@@ -28,11 +28,7 @@ public class CategoriesController(AppDbContext context) : BaseApiController
     public async Task<IActionResult> SetCategory(string id, Category category)
     {
         category.Id = id;
-        var existing = await context.Categories.FindAsync(id);
-        if (existing is null) context.Categories.Add(category);
-        else context.Entry(existing).CurrentValues.SetValues(category);
-
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(category, id);
         return NoContent();
     }
 

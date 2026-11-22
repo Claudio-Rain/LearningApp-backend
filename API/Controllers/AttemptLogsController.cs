@@ -32,11 +32,7 @@ public class AttemptLogsController(AppDbContext context) : BaseApiController
     public async Task<IActionResult> SetAttemptLog(string id, AttemptLog log)
     {
         log.Id = id;
-        var existing = await context.AttemptLogs.FindAsync(id);
-        if (existing is null) context.AttemptLogs.Add(log);
-        else context.Entry(existing).CurrentValues.SetValues(log);
-
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(log, id);
         return NoContent();
     }
 
