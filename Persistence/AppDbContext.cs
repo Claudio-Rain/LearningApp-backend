@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions options) : IdentityDbContext<User>(op
         // Like Firestore, references between tables are plain ids with no foreign
         // keys: migrated data may hold orphans, and the frontend already deletes
         // children itself. Index the ids the frontend queries by.
+        builder.Entity<Collection>().HasIndex(c => c.ParentId);
         builder.Entity<LearningItem>().HasIndex(i => i.CollectionId);
         builder.Entity<CardProgress>().HasIndex(p => p.LearningItemId);
         builder.Entity<AttemptLog>().HasIndex(l => l.LearningItemId);

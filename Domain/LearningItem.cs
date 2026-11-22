@@ -14,6 +14,9 @@ public class LearningItem : Entity
     // 1-5 labels, null until labeled.
     public int? Priority { get; set; }
     public int? Difficulty { get; set; }
+    // Place in the collection's custom order (ascending, fractional so a move
+    // rewrites only the moved item); null until the collection is reordered.
+    public double? Position { get; set; }
     public required string DateCreated { get; set; }
     public required string LastModified { get; set; }
 }

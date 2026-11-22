@@ -151,6 +151,12 @@ namespace Persistence.Migrations
                     b.Property<int>("NumberOfItems")
                         .HasColumnType("integer");
 
+                    b.Property<double?>("Order")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("ParentId")
+                        .HasColumnType("text");
+
                     b.Property<bool?>("Starred")
                         .HasColumnType("boolean");
 
@@ -159,6 +165,8 @@ namespace Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
 
                     b.ToTable("Collections");
                 });
@@ -209,6 +217,9 @@ namespace Persistence.Migrations
                     b.Property<string>("LastModified")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<double?>("Position")
+                        .HasColumnType("double precision");
 
                     b.Property<int?>("Priority")
                         .HasColumnType("integer");
