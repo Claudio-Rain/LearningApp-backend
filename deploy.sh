@@ -29,23 +29,42 @@ echo "Building the web app from $FRONTEND_DIR ($(git -C "$FRONTEND_DIR" rev-pars
 if [[ -n "$(git -C "$FRONTEND_DIR" status --porcelain)" ]]; then
   echo "  note: the frontend has uncommitted changes; they are included in this deploy"
 fi
-(cd "$FRONTEND_DIR" && npm run build -- --outDir "$OLDPWD/publish/wwwroot")
+(
+  cd "$FRONTEND_DIR"
+  # The frontend pins its Node version in .nvmrc (engine-strict); switch to it
+  # when fnm is installed (used on Windows, harmless elsewhere).
+  if command -v fnm >/dev/null 2>&1; then
+    eval "$(fnm env --shell bash)"
+    fnm use --install-if-missing --silent-if-unchanged
+  fi
+  npm run build -- --outDir "$OLDPWD/publish/wwwroot"
+)
 [[ -f publish/wwwroot/index.html ]] || { echo "Web app build missing index.html, aborting."; exit 1; }
 
-# One SSH connection shared by every step below, so the password (when there
-# is no SSH key) is asked once, not once per command.
-SOCKET="$(mktemp -u /tmp/deploy-ssh.XXXXXX)"
-SSH_OPTS="-o ControlMaster=auto -o ControlPath=$SOCKET -o ControlPersist=120"
-trap 'ssh -o ControlPath="$SOCKET" -O exit "$HOST" 2>/dev/null || true' EXIT
+# Uploaded as one tar stream over a single SSH connection (no rsync needed, so
+# it runs the same from Git Bash on Windows and from macOS; the password, when
+# there is no SSH key, is asked once). The build is unpacked next to the live
+# folder and swapped in with two renames, so the server never holds a
+# half-uploaded build. The server-only appsettings.Production.json is carried
+# over; the previous build stays in ~/$REMOTE_DIR.old as a quick rollback.
+echo
+echo "Uploading to $HOST ..."
+tar -czf - -C publish . | ssh "$HOST" "set -e
+  cd ~
+  rm -rf '$REMOTE_DIR.new'
+  mkdir -p '$REMOTE_DIR.new' '$REMOTE_DIR'
+  tar -xzf - -C '$REMOTE_DIR.new'
+  if [ -f '$REMOTE_DIR/appsettings.Production.json' ]; then
+    cp -p '$REMOTE_DIR/appsettings.Production.json' '$REMOTE_DIR.new/'
+  else
+    echo '  warning: no appsettings.Production.json on the server; run ./configure-server.sh'
+  fi
+  rm -rf '$REMOTE_DIR.old'
+  mv '$REMOTE_DIR' '$REMOTE_DIR.old'
+  mv '$REMOTE_DIR.new' '$REMOTE_DIR'
+  echo \"  \$(find '$REMOTE_DIR' -type f | wc -l) files in ~/$REMOTE_DIR\""
 
 echo
-echo "Connecting to $HOST ..."
-ssh $SSH_OPTS "$HOST" "mkdir -p '$REMOTE_DIR'"
-
-echo "Uploading (each file is listed as it goes) ..."
-rsync -avz --delete --exclude 'appsettings.Production.json' -e "ssh $SSH_OPTS" publish/ "$HOST:$REMOTE_DIR/"
-
-echo
-echo "Uploaded to $HOST:~/$REMOTE_DIR"
+echo "Uploaded to $HOST:~/$REMOTE_DIR (previous build in ~/$REMOTE_DIR.old)"
 echo "Now restart the site in Web > Sites, then open:"
 echo "  https://$ACCOUNT.alwaysdata.net"

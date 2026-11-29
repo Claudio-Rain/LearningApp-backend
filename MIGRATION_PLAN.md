@@ -1,6 +1,6 @@
 # Moving LearningApp off Firebase: what's done, what's left
 
-Status as of 2026-11-22. The goal: one ASP.NET + Postgres server on alwaysdata
+Status as of 2026-11-29. The goal: one ASP.NET + Postgres server on alwaysdata
 (`https://learningapp.alwaysdata.net`) serving both the web app and its API,
 with Firebase (Hosting and Firestore) retired. Each phase leaves the app
 working; Firestore stays untouched as the fallback until Phase C.
@@ -26,23 +26,37 @@ working; Firestore stays untouched as the fallback until Phase C.
 - **Monolith groundwork**: the API serves the web app from `wwwroot` (hashed
   files cached a year, `index.html` revalidated, no SPA fallback since the app
   uses hash routing). `deploy.sh` builds the frontend into the upload.
+- **Phase A (2026-11-29)**: the web app is served from
+  `https://learningapp.alwaysdata.net`, still reading and writing Firestore.
+  Deployed from Windows (`ios-develop @ 3867237`), restarted, checked in the
+  browser: it loads and syncs.
+- **Deploys work from Windows and macOS**: `deploy.sh` uploads one tar stream
+  over a single SSH connection (no rsync), unpacks it next to the live folder
+  and swaps it in. The previous build stays in `~/learningapp-api.old` for a
+  quick rollback (`mv` it back, then restart). `.gitattributes` keeps the
+  `.sh` scripts LF so they run in Git Bash.
+
+## Working from Windows
+
+- Git Bash runs the `.sh` scripts. The SSH key in `~/.ssh/id_rsa` is
+  authorized on alwaysdata (`ssh-copy-id`, done once per machine).
+- Node 22 (pinned in the frontend's `.nvmrc`, engine-strict) comes from fnm.
+  `deploy.sh` switches to it when fnm is on PATH. The global Node can stay at
+  another version.
+- .NET 10 SDK installed with winget.
+- Daily backups run only on the Mac (launchd), so they happen only while the
+  Mac is on. That's one more reason for the off-Mac copy in Phase C.
+- No local Postgres copy here yet. For Phase B testing on Windows: run
+  `docker compose up -d` and re-import with `tools/import-firestore.mjs`. A
+  native PostgreSQL 15 service may already hold port 5432, so stop it or remap
+  the port.
 
 ## Phase A: serve the web app from alwaysdata (data still in Firestore)
 
-No frontend code changes; the app is only built and served from a new place.
+Done 2026-11-29 (see above). Left:
 
-1. Run `./deploy.sh`, then restart the site in Web > Sites. (A deploy was
-   interrupted on 2026-11-22; the old version keeps running until the restart,
-   and a full deploy makes the files consistent.)
-2. Open `https://learningapp.alwaysdata.net` and check it loads and syncs.
-3. Things to expect on the new address, since browsers keep data per site:
-   - The local cache (IndexedDB) starts empty, so the first load pulls
-     everything from Firestore (~8,700 reads, part of the free daily quota).
-   - The Claude API key has to be entered again.
-   - If the Firebase web API key is restricted by HTTP referrer in Google
-     Cloud, add the new domain or Firestore calls will fail.
-4. Keep Firebase Hosting running until the new address has been used for a
-   while; then disable it.
+- Keep Firebase Hosting running until the new address has been used for a
+  while; then disable it.
 
 ## Phase B: the app uses the API instead of Firestore
 
@@ -55,8 +69,9 @@ Firestore keeps its data untouched as the fallback.
    already allowed).
 2. API key: entered once in the app's settings and stored locally, like the
    Claude key. Never put it in the built bundle; the bundle is public.
-3. Test on this Mac against the local backend (Docker Postgres already holds a
-   copy of the data).
+3. Test against the local backend: on the Mac, Docker Postgres already holds
+   a copy of the data; on Windows, set it up first (see "Working from
+   Windows").
 4. Re-run `tools/import-firestore.mjs` right before deploying, to bring over
    everything written to Firestore since the first import.
 5. Deploy. Watch it for a few days.
@@ -70,7 +85,7 @@ Firestore keeps its data untouched as the fallback.
 
 ## Later, independent of the above
 
-- **Work instance, local only**: the same backend run on this Mac via Docker,
+- **Work instance, local only**: the same backend run on the Mac via Docker,
   bound to localhost, for company data. It must have no path to any remote:
   separate deployment, no sync code, no AI assistant (the assistant and Claude
   Code both send content to Anthropic; check company policy first).
