@@ -75,7 +75,7 @@ Done 2026-11-29 (see above). Left:
 - Keep Firebase Hosting running until the new address has been used for a
   while; then disable it.
 
-## Phase B: the app uses the API instead of Firestore ← current epic
+## Phase B: the app uses the API instead of Firestore ← live since 2026-11-29
 
 The app reads and saves through the API (Postgres on alwaysdata) instead of
 Firestore. The sync keeps working as it does today (a full pull); only where
@@ -137,12 +137,18 @@ Firestore keeps its data untouched as the fallback.
   content-widget settings). Backup of the clean state:
   `learningapp-2026-11-29-1727`. **Nothing may be written to Firestore from
   here until step 6 is live**, or it isn't in the copy (re-import if so).
-- [ ] **6. Deploy** (`./deploy.sh` + restart in Web > Sites), then check the
-  app at learningapp.alwaysdata.net (open, study, edit) and that the writes
-  land in Postgres. The Chrome extension needs a build with the key too
-  (`dist/`, which it loads), then a reload in chrome://extensions, on each
-  computer. Watch it for a few days. From here on, don't use the old
-  Firebase Hosting site (it still writes to Firestore).
+- [x] **6. Deploy** (2026-11-29 17:30, `ios-develop @ 91f538b`): deployed,
+  restarted, and checked in production Postgres. A card edit (17:32),
+  study from the web app (7 attempts with their progress, 17:33) and study
+  from the Chrome extension (17:37) all landed. The built app has the key
+  and no Firestore code. The previous build is in `~/learningapp-api.old`.
+  - The extension: `./build-extension.sh` builds `dist/` with the key, then
+    reload it in chrome://extensions. Done on Windows; **still to do on the
+    Mac** (`git pull` both repos, `npm ci` in the frontend, then the script).
+  - [ ] Watch it for a few days.
+  - From here on, don't use the old Firebase Hosting site or an extension
+    that hasn't been rebuilt: they still write to Firestore, which no longer
+    feeds the app.
 
 ## Phase C: cleanup
 
