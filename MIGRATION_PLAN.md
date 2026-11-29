@@ -111,10 +111,22 @@ Firestore keeps its data untouched as the fallback.
   labels and batch positions), card progress, attempt logs (including delete
   by item), excluded items (including the batch save), content-widget
   settings.
-- [ ] **4. Test locally**: the app in dev mode (`npm run dev`) against the
-  local API with the real data. Check: open and pull, study and rate cards,
-  edit, create and delete a card, reorder, labels, exclusions, the content
-  widget, the Chrome extension.
+- [x] **4. Test locally** (2026-11-29): the app against the local API with
+  the real data. Checked by hand: open and pull, study and rate cards (the
+  attempts reached Postgres), edit, create with the Claude assistant, delete,
+  reorder, labels, Study Progress; exclusions are covered by the integration
+  test. The Chrome extension always calls production, so it's checked in
+  step 6.
+  - Test with the **built** app, not `npm run dev`: the dev server reloads
+    the whole page the first time a screen needs new components ("optimized
+    dependencies changed. reloading"), which swallows clicks and looks like
+    a slow app. Build into a scratch folder (not `dist/`, which the extension
+    loads) and serve it; `vite preview` proxies `/api` like the dev server:
+    ```bash
+    npx vite build --outDir /tmp/preview-build --emptyOutDir
+    npx vite preview --port 4173 --outDir /tmp/preview-build   # http://localhost:4173
+    ```
+    That build answered fast and needed no extra clicks.
 - [ ] **5. Final import to production, starting from empty tables.** The
   import never deletes, so documents removed from Firestore since 2026-11-22
   are still on the server (e.g. 524 excluded items there vs 502 in
