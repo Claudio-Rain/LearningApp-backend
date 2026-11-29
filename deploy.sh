@@ -5,7 +5,8 @@
 #   ./deploy.sh
 #
 # The server keeps its own appsettings.Production.json (connection string and
-# API key); it is never in this repo and this script never overwrites it.
+# API key); it is never in this repo and this script never overwrites it. The
+# web app is built with that API key (read from the server at deploy time).
 # After uploading, restart the site in Web > Sites so the new build runs.
 set -euo pipefail
 
@@ -24,6 +25,19 @@ dotnet publish API/API.csproj -c Release -o publish
 # extension) is left alone. What gets built is the frontend working tree as
 # it is now, uncommitted changes included, hence the notice.
 FRONTEND_DIR="$(cd "$FRONTEND_DIR" && pwd)"
+
+# The app sends the API key with every request, so the build needs it. It's
+# read from the server's own appsettings.Production.json (the one source of
+# truth, written by configure-server.sh) and handed to the build through the
+# environment: never printed, never written to a file here. Without it the
+# deployed app would get 401 on every call, so stop.
+echo
+echo "Reading the API key from the server ..."
+VITE_SERVER_API_KEY="$(ssh "$HOST" "cat '$REMOTE_DIR/appsettings.Production.json'" \
+  | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{process.stdout.write(JSON.parse(s).Api?.Key??'')}catch{}})")"
+[[ -n "$VITE_SERVER_API_KEY" ]] || { echo "No Api.Key in the server's appsettings.Production.json (run ./configure-server.sh), aborting."; exit 1; }
+export VITE_SERVER_API_KEY
+
 echo
 echo "Building the web app from $FRONTEND_DIR ($(git -C "$FRONTEND_DIR" rev-parse --abbrev-ref HEAD) @ $(git -C "$FRONTEND_DIR" rev-parse --short HEAD))"
 if [[ -n "$(git -C "$FRONTEND_DIR" status --porcelain)" ]]; then

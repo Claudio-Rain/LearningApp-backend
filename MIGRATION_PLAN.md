@@ -93,8 +93,18 @@ Firestore keeps its data untouched as the fallback.
   `https://learningapp.alwaysdata.net` for the Chrome extension, whose origin
   is already allowed), the `X-Api-Key` header, JSON in and out, and clear
   errors (401 = wrong or missing key, offline, server errors).
-- [ ] **2. API key in the app's settings**: entered once and stored locally,
-  like the Claude key. Never in the built bundle; the bundle is public.
+- [x] **2. API key, automatic** (2026-11-29): this phase only mirrors what the
+  app does today, so nobody types a key and the UI doesn't change.
+  `deploy.sh` reads `Api.Key` from the server's `appsettings.Production.json`
+  over SSH (never printed) and builds the app with it
+  (`VITE_SERVER_API_KEY`); `api.ts` sends it. It is readable in the public
+  bundle: it keeps out bots probing `/api`, which is about what Firestore's
+  bundled config gives today, not a person who looks. Real sign-in is its
+  own epic (see "Later"). `npm run dev` needs none (the local backend
+  allows requests without a key). *Check in step 3, once the app calls the
+  client: the built bundle contains the key (today the unused client is
+  dropped from the build).* The Chrome extension's own build (`dist/`) needs
+  the key too; handle it in step 6.
 - [ ] **3. Rewrite `src/database/remote/` file by file** on top of the client,
   keeping every export's name and behaviour so `operations/` and `sync/`
   don't change: categories, collections, learning items (including title,
@@ -126,6 +136,15 @@ Firestore keeps its data untouched as the fallback.
   doesn't depend on the Mac being on.
 
 ## Later, independent of the above
+
+- **User sign-in**: today anyone who reads the bundle has the API key, and
+  before Phase B anyone could already write to Firestore. Proper accounts
+  (email/password or Google) with a long-lived cookie: the app is served
+  from the API's own origin, so the browser sends it on every call; the
+  extension can send it too. ASP.NET Identity tables and an
+  `AccountController` already exist, and
+  `LearningApp-frontend/docs/multiuser-global-plan.md` covers the wider
+  multi-user plan. Needed before sharing collections with other people.
 
 - **Work instance, local only**: the same backend run on the Mac via Docker,
   bound to localhost, for company data. It must have no path to any remote:
