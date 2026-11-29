@@ -105,7 +105,7 @@ Firestore keeps its data untouched as the fallback.
   client: the built bundle contains the key (today the unused client is
   dropped from the build).* The Chrome extension's own build (`dist/`) needs
   the key too; handle it in step 6.
-- [ ] **3. Rewrite `src/database/remote/` file by file** on top of the client,
+- [x] **3. Rewrite `src/database/remote/` file by file** (2026-11-29; verified against the local API with `LOCAL_API=http://localhost:5000 npx vitest run tests/database/remote.integration.test.ts`) on top of the client,
   keeping every export's name and behaviour so `operations/` and `sync/`
   don't change: categories, collections, learning items (including title,
   labels and batch positions), card progress, attempt logs (including delete
