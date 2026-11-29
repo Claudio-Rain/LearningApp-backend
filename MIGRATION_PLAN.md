@@ -36,6 +36,14 @@ working; Firestore stays untouched as the fallback until Phase C.
   quick rollback (`mv` it back, then restart). `.gitattributes` keeps the
   `.sh` scripts LF so they run in Git Bash.
 
+- **Compressed responses (2026-11-29)**: the host serves nothing compressed by
+  itself, so the API compresses (Brotli, gzip fallback). First load on a
+  simulated slow-4G phone (Lighthouse): 10.4 s to first paint before, 4.1 s
+  after (Firebase Hosting: 4.5 s). The server is in Paris (~225 ms from
+  Chile) and the free plan answers in ~490 ms; after the first visit the
+  hashed files come from the browser cache, so that latency only hits
+  `index.html`.
+
 ## Working from Windows
 
 - Git Bash runs the `.sh` scripts. The SSH key in `~/.ssh/id_rsa` is

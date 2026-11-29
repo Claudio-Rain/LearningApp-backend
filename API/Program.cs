@@ -14,8 +14,10 @@ using Microsoft.EntityFrameworkCore;
 using Persistence;
 using Infrastructure.Services;
 
+using System.IO.Compression;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
 
 using IHtmlSanitizer = Application.Interfaces.IHtmlSanitizer;
 
@@ -72,6 +74,21 @@ builder.Services.AddRateLimiter(opt =>
             }));
 });
 
+// Compress the web app's files and the API's JSON: the CSS shrinks ~10x and the
+// JS ~3x, which is most of a first load on a slow phone connection (the host
+// doesn't compress for us). Brotli for browsers that take it, gzip otherwise.
+// Over HTTPS on purpose: responses never echo a secret the client sent (the
+// API key travels only in a request header), so BREACH-style guessing has
+// nothing to find.
+builder.Services.AddResponseCompression(opt =>
+{
+    opt.EnableForHttps = true;
+    opt.Providers.Add<BrotliCompressionProvider>();
+    opt.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Optimal);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Optimal);
+
 builder.Services.AddControllers(
     //opt =>
     //{
@@ -126,6 +143,8 @@ builder.Services.Configure<CloudinarySettings>(builder.Configuration
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+// Before everything that writes a body (static files, controllers, errors).
+app.UseResponseCompression();
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseRateLimiter();
 // Origins the frontend runs from: Vite dev/preview, Firebase Hosting and the
