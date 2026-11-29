@@ -88,7 +88,7 @@ Firestore keeps its data untouched as the fallback.
 - [x] **0. Local copy of the data** (2026-11-29): Docker Postgres + local API
   with all 8,984 Firestore documents imported and verified field by field
   (see "Working from Windows").
-- [ ] **1. HTTP client**: one module in the frontend that calls the API: base
+- [x] **1. HTTP client** (2026-11-29, `src/database/remote/api.ts`): one module in the frontend that calls the API: base
   URL (same origin for the web app, so no CORS; the absolute
   `https://learningapp.alwaysdata.net` for the Chrome extension, whose origin
   is already allowed), the `X-Api-Key` header, JSON in and out, and clear
