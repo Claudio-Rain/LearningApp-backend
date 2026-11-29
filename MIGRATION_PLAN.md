@@ -127,15 +127,22 @@ Firestore keeps its data untouched as the fallback.
     npx vite preview --port 4173 --outDir /tmp/preview-build   # http://localhost:4173
     ```
     That build answered fast and needed no extra clicks.
-- [ ] **5. Final import to production, starting from empty tables.** The
-  import never deletes, so documents removed from Firestore since 2026-11-22
-  are still on the server (e.g. 524 excluded items there vs 502 in
-  Firestore). Take a backup first, empty the tables, import, verify. **The
-  most delicate step: ask before doing it.**
-- [ ] **6. Deploy** (`./deploy.sh` + restart in Web > Sites), enter the API key
-  in the app on each device, reload the Chrome extension, and watch it for a
-  few days. From here on, don't use the old Firebase Hosting site (it still
-  writes to Firestore).
+- [x] **5. Final import to production, starting from empty tables**
+  (2026-11-29 17:20–17:27). The import never deletes, so documents removed
+  from Firestore since 2026-11-22 were still on the server (524 excluded
+  items vs 502). Backup (`backups/server/learningapp-2026-11-29-1720`),
+  `TRUNCATE` of the seven data tables in one transaction (schema and
+  migration history untouched), import, verified: missing 0, different 0,
+  extra 0 in every table (11 / 259 / 1,724 / 1,044 / 5,444 / 502 + the
+  content-widget settings). Backup of the clean state:
+  `learningapp-2026-11-29-1727`. **Nothing may be written to Firestore from
+  here until step 6 is live**, or it isn't in the copy (re-import if so).
+- [ ] **6. Deploy** (`./deploy.sh` + restart in Web > Sites), then check the
+  app at learningapp.alwaysdata.net (open, study, edit) and that the writes
+  land in Postgres. The Chrome extension needs a build with the key too
+  (`dist/`, which it loads), then a reload in chrome://extensions, on each
+  computer. Watch it for a few days. From here on, don't use the old
+  Firebase Hosting site (it still writes to Firestore).
 
 ## Phase C: cleanup
 
