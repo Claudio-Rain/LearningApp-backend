@@ -1,5 +1,9 @@
 # Moving LearningApp off Firebase: what's done, what's left
 
+**2026-11-29: done.** The app and the extension run on the API and Postgres
+on alwaysdata; Firestore is locked as an archive and Firebase Hosting is off.
+What's left are a few housekeeping items at the end of Phase C.
+
 Status as of 2026-11-29. The goal: one ASP.NET + Postgres server on alwaysdata
 (`https://learningapp.alwaysdata.net`) serving both the web app and its API,
 with Firebase (Hosting and Firestore) retired. Each phase leaves the app
@@ -147,17 +151,34 @@ Firestore keeps its data untouched as the fallback.
     Mac** (`git pull` both repos, `npm ci` in the frontend, then the script).
   - [ ] Watch it for a few days.
   - From here on, don't use the old Firebase Hosting site or an extension
-    that hasn't been rebuilt: they still write to Firestore, which no longer
-    feeds the app.
+    that hasn't been rebuilt: Firestore is locked now (Phase C), so it would
+    fail to sync. Rebuild it.
 
-## Phase C: cleanup
+## Phase C: cleanup ← Firebase retired 2026-11-29
 
-- Remove the Firebase SDK and `remote/firebase.ts` from the frontend.
-- Lock Firestore (deny-all rules) instead of deleting it; keep the JSON export.
-- Turn off Firebase Hosting.
-- Copy the backups somewhere off both computers (cloud drive or external
+- [x] **Checked that nothing reached Firestore after the final import**
+  (17:20): every collection still had exactly the imported documents.
+- [x] **Final JSON export** of Firestore, in its own format:
+  `learning-app/backups/firestore/firestore-export-2026-11-29-1759.json.gz`
+  (8,985 documents, re-read and verified). The Mac also has the 2026-11-22
+  export.
+- [x] **Firestore locked** with deny-all rules (`allow read, write: if
+  false`): the data stays visible in the Firebase console as an archive,
+  and no client can read or write it. Reversible by publishing other rules.
+- [x] **Firebase Hosting disabled**: `learningapp-f7d22.web.app` and
+  `.firebaseapp.com` answer "Site Not Found". Reversible by a deploy.
+- [x] **Firebase removed from the frontend**: the `firebase` and
+  `firebase-tools` packages, `remote/firebase.ts`, `firebase.json`,
+  `.firebaserc`, `deploy.cmd` and the `firebase:*` scripts.
+  `tools/import-firestore.mjs` is kept as a historical record; it no longer
+  runs.
+- [ ] Delete the `VITE_FIREBASE_*` lines from the frontend's local env file
+  on each computer (by hand: the tools here don't touch that file).
+- [ ] Mac: `git pull` both repos, `npm ci` in the frontend (drops the
+  Firebase packages), `./build-extension.sh`, reload the extension.
+- [ ] Copy the backups somewhere off both computers (cloud drive or external
   disk): `~/Backups` on the Mac, `learning-app/backups/` on Windows.
-- Schedule the daily server backup on Windows too (Task Scheduler), so it
+- [ ] Schedule the daily server backup on Windows too (Task Scheduler), so it
   doesn't depend on the Mac being on.
 
 ## Later, independent of the above

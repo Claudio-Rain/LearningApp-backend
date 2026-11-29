@@ -1,3 +1,8 @@
+// HISTORICAL (Phase B, 2026-11-29). Firestore was locked with deny-all rules
+// after the final import, and the frontend no longer ships the firebase
+// package, so this no longer runs as is. Kept as the record of how the data
+// moved. The data itself is in learning-app/backups/firestore/.
+//
 // Copy every Firestore document into the backend through its API, keeping the
 // Firestore ids, then read everything back and compare it field by field.
 //
