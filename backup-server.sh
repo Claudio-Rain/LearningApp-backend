@@ -28,7 +28,15 @@ KEEP="${KEEP:-30}"
 # Outside ~/Desktop and ~/Documents on purpose: macOS doesn't let scheduled
 # (launchd) jobs read or write those folders, so both the backups and the copy
 # of this script that launchd runs live elsewhere.
-BACKUP_DIR="${BACKUP_DIR:-$HOME/Backups/LearningApp/server}"
+#
+# On Windows (Git Bash) there's no such restriction, so backups go next to the
+# repos instead, in learning-app/backups/server, which is outside any git
+# repo: they never get committed.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) DEFAULT_BACKUP_DIR="$(cd "$(dirname "$0")/.." && pwd)/backups/server" ;;
+  *) DEFAULT_BACKUP_DIR="$HOME/Backups/LearningApp/server" ;;
+esac
+BACKUP_DIR="${BACKUP_DIR:-$DEFAULT_BACKUP_DIR}"
 LABEL="com.learningapp.server-backup"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 INSTALLED_SCRIPT="$HOME/Library/Application Support/LearningApp/backup-server.sh"

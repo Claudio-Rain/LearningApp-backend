@@ -7,8 +7,10 @@ services:
       POSTGRES_DB: learningdatabase
     ports:
       # Only this machine; on a shared (e.g. office) network nobody else can
-      # reach the database.
-      - "127.0.0.1:5432:5432"
+      # reach the database. PG_PORT picks another host port when 5432 is
+      # taken (the Windows PC runs native PostgreSQL services on 5432-5434):
+      #   PG_PORT=5440 docker compose up -d
+      - "127.0.0.1:${PG_PORT:-5432}:5432"
     volumes:
       - pg-data:/var/lib/postgresql/data
 volumes:

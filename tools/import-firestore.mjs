@@ -8,7 +8,7 @@
 // not delete: a document removed from Firestore after an import stays on the
 // server. The API key is asked for without echo (or taken from API_KEY).
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { resolve } from 'node:path'
 
@@ -24,7 +24,14 @@ const BASE = (baseArg ?? 'https://learningapp.alwaysdata.net').replace(/\/$/, ''
 const require = createRequire(frontend + '/package.json')
 const { initializeApp } = require('firebase/app')
 const { getFirestore, collection, getDocs } = require('firebase/firestore')
-const env = Object.fromEntries(readFileSync(frontend + '/.env.local', 'utf8').split('\n')
+// The frontend's Firebase config, read the way Vite does: .env, then
+// .env.local on top. (The Mac checkout has .env.local; Windows has .env.)
+const envFiles = ['.env', '.env.local'].map(f => `${frontend}/${f}`).filter(existsSync)
+if (envFiles.length === 0) {
+  console.error(`No .env or .env.local in ${frontend}`)
+  process.exit(1)
+}
+const env = Object.fromEntries(envFiles.flatMap(f => readFileSync(f, 'utf8').split(/\r?\n/))
   .map(l => l.match(/^\s*(VITE_[A-Z_]+)\s*=\s*"?([^"]*)"?\s*$/)).filter(Boolean).map(m => [m[1], m[2]]))
 const db = getFirestore(initializeApp({
   apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
