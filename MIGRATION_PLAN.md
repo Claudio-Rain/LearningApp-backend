@@ -54,10 +54,19 @@ working; Firestore stays untouched as the fallback until Phase C.
 - .NET 10 SDK installed with winget.
 - Daily backups run only on the Mac (launchd), so they happen only while the
   Mac is on. That's one more reason for the off-Mac copy in Phase C.
-- No local Postgres copy here yet. For Phase B testing on Windows: run
-  `docker compose up -d` and re-import with `tools/import-firestore.mjs`. A
-  native PostgreSQL 15 service may already hold port 5432, so stop it or remap
-  the port.
+- Local copy of the data for testing: native PostgreSQL services hold ports
+  5432-5434, so Docker Postgres runs on 5440:
+  ```bash
+  PG_PORT=5440 docker compose up -d
+  ConnectionStrings__DefaultConnection="Host=localhost;Port=5440;Database=learningdatabase;Username=admin;Password=secret" \
+    dotnet run --project API --launch-profile https      # http://localhost:5000
+  API_KEY=local-dev node tools/import-firestore.mjs ../LearningApp-frontend http://localhost:5000
+  ```
+  Always pass the localhost URL to the import: without it, the import writes
+  to production.
+- Backups land in `learning-app/backups/` (outside both repos, never
+  committed): `server/` from `./backup-server.sh`, `firestore/` as dumps of
+  the local copy right after an import.
 
 ## Phase A: serve the web app from alwaysdata (data still in Firestore)
 
@@ -66,30 +75,55 @@ Done 2026-11-29 (see above). Left:
 - Keep Firebase Hosting running until the new address has been used for a
   while; then disable it.
 
-## Phase B: the app uses the API instead of Firestore
+## Phase B: the app uses the API instead of Firestore ← current epic
+
+The app reads and saves through the API (Postgres on alwaysdata) instead of
+Firestore. The sync keeps working as it does today (a full pull); only where
+the data comes from changes. "Pull only what changed" is a separate
+optimisation for afterwards (`LearningApp-frontend/docs/after-migration-plan.md`).
 
 No runtime switch: git is the rollback (`git revert` + `./deploy.sh`), and
 Firestore keeps its data untouched as the fallback.
 
-1. Replace `src/database/remote/` with HTTP calls to the API, keeping the same
-   exports so `operations/` and `sync/` don't change. Same origin for the web
-   app (no CORS); the Chrome extension uses the absolute URL (its origin is
-   already allowed).
-2. API key: entered once in the app's settings and stored locally, like the
-   Claude key. Never put it in the built bundle; the bundle is public.
-3. Test against the local backend: on the Mac, Docker Postgres already holds
-   a copy of the data; on Windows, set it up first (see "Working from
-   Windows").
-4. Re-run `tools/import-firestore.mjs` right before deploying, to bring over
-   everything written to Firestore since the first import.
-5. Deploy. Watch it for a few days.
+- [x] **0. Local copy of the data** (2026-11-29): Docker Postgres + local API
+  with all 8,984 Firestore documents imported and verified field by field
+  (see "Working from Windows").
+- [ ] **1. HTTP client**: one module in the frontend that calls the API: base
+  URL (same origin for the web app, so no CORS; the absolute
+  `https://learningapp.alwaysdata.net` for the Chrome extension, whose origin
+  is already allowed), the `X-Api-Key` header, JSON in and out, and clear
+  errors (401 = wrong or missing key, offline, server errors).
+- [ ] **2. API key in the app's settings**: entered once and stored locally,
+  like the Claude key. Never in the built bundle; the bundle is public.
+- [ ] **3. Rewrite `src/database/remote/` file by file** on top of the client,
+  keeping every export's name and behaviour so `operations/` and `sync/`
+  don't change: categories, collections, learning items (including title,
+  labels and batch positions), card progress, attempt logs (including delete
+  by item), excluded items (including the batch save), content-widget
+  settings.
+- [ ] **4. Test locally**: the app in dev mode (`npm run dev`) against the
+  local API with the real data. Check: open and pull, study and rate cards,
+  edit, create and delete a card, reorder, labels, exclusions, the content
+  widget, the Chrome extension.
+- [ ] **5. Final import to production, starting from empty tables.** The
+  import never deletes, so documents removed from Firestore since 2026-11-22
+  are still on the server (e.g. 524 excluded items there vs 502 in
+  Firestore). Take a backup first, empty the tables, import, verify. **The
+  most delicate step: ask before doing it.**
+- [ ] **6. Deploy** (`./deploy.sh` + restart in Web > Sites), enter the API key
+  in the app on each device, reload the Chrome extension, and watch it for a
+  few days. From here on, don't use the old Firebase Hosting site (it still
+  writes to Firestore).
 
 ## Phase C: cleanup
 
 - Remove the Firebase SDK and `remote/firebase.ts` from the frontend.
 - Lock Firestore (deny-all rules) instead of deleting it; keep the JSON export.
 - Turn off Firebase Hosting.
-- Copy `~/Backups` somewhere off this Mac (cloud drive or external disk).
+- Copy the backups somewhere off both computers (cloud drive or external
+  disk): `~/Backups` on the Mac, `learning-app/backups/` on Windows.
+- Schedule the daily server backup on Windows too (Task Scheduler), so it
+  doesn't depend on the Mac being on.
 
 ## Later, independent of the above
 
@@ -97,6 +131,9 @@ Firestore keeps its data untouched as the fallback.
   bound to localhost, for company data. It must have no path to any remote:
   separate deployment, no sync code, no AI assistant (the assistant and Claude
   Code both send content to Anthropic; check company policy first).
+- **Speed**: pull only what changed, usable while a first download is still
+  arriving, lighter first load. Measurements and plan in
+  `LearningApp-frontend/docs/after-migration-plan.md`.
 - **Manual or per-collection sync**: if ever wanted, needs tombstones
   (recorded deletions) so a delete made offline isn't undone by the next pull.
 - **Fill the empty .NET collections** (~65 collections, ~1,000 cards, ~17 per
