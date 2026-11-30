@@ -142,7 +142,8 @@ function makeTranslator(lang) {
 
 // Fails the build if any mermaid diagram doesn't parse (see check-diagrams.mjs).
 function checkDiagrams(dir, items) {
-  if (!JSON.stringify(items).includes('"diagram"')) return
+  const json = JSON.stringify(items)
+  if (!json.includes('"diagram"') && !json.includes('"latex"')) return
   const tmp = path.join(dir, '.diagrams-check.json')
   fs.writeFileSync(tmp, JSON.stringify(items))
   try { execFileSync(process.execPath, [path.join(HERE, 'check-diagrams.mjs'), tmp], { stdio: 'inherit' }) }
@@ -265,6 +266,13 @@ async function add(dir, file, flag) {
     let body = chunk.slice(nl + 1)
     let diff = /^L(\d)\b/.exec(title)?.[1]
     const d = /^difficulty:\s*(\d)\s*\n/.exec(body); if (d) { diff = d[1]; body = body.slice(d[0].length) }
+    // ![alt](img/x.svg) / (img/x.png): local pictures next to the .md file are embedded in
+    // the item as base64 data URIs (no hosting needed; works in the web app and the extension).
+    body = body.replace(/\]\((img\/[^)\s]+\.(svg|png|jpg|jpeg|webp))\)/g, (_, rel, ext) => {
+      const mime = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[ext]
+      const bytes = fs.readFileSync(path.join(path.dirname(path.resolve(file)), rel))
+      return `](data:${mime};base64,${bytes.toString('base64')})`
+    })
     const content = markdownToTiptap(body.trim())
     created.push({ Position: pos + 1, Content: content })
     out += `INSERT INTO "LearningItems" ("Id","CollectionId","Title","TitleContent","Content","Priority","Difficulty","DateCreated","LastModified","Position") VALUES (${lit(crypto.randomUUID())}, ${lit(col.id)}, ${lit(title)}, NULL, ${lit(JSON.stringify(content))}::jsonb, NULL, ${diff ? Number(diff) : 'NULL'}, ${lit(now)}, ${lit(now)}, ${++pos});\n`
