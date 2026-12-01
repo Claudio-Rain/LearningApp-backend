@@ -8,6 +8,8 @@ public class Category : Entity
     public string? Color { get; set; }
     // null = root category.
     public string? ParentId { get; set; }
+    // Position in the filter panel, set by dragging. null = never placed.
+    public double? Order { get; set; }
     public required string DateCreated { get; set; }
     public required string LastModified { get; set; }
 }

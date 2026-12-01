@@ -117,6 +117,9 @@ namespace Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<double?>("Order")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("ParentId")
                         .HasColumnType("text");
 
