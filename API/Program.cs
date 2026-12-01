@@ -175,8 +175,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // The web app (LearningApp-frontend's build, placed in wwwroot by deploy.sh).
-// It routes with #hashes, so the server only ever needs "/" → index.html and
-// no SPA fallback: an unknown path, /api ones included, stays a plain 404.
+// It routes with real paths (/c/4fK9xQ), so any page path that isn't a file
+// gets index.html (the fallback below); unknown /api paths stay a plain 404.
 // Hashed file names (index-AbC123xY.js) never change content, so browsers may
 // keep them for a year; everything else, index.html above all, is revalidated
 // so a deploy shows up on the next load.
@@ -191,6 +191,10 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.MapControllers();
+app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/).*$)}", "index.html", new StaticFileOptions
+{
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache",
+});
 
 using var scope = app.Services.CreateScope();
 var services = scope.ServiceProvider;
