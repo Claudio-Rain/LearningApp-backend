@@ -113,6 +113,12 @@ namespace Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Effect")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Icon")
+                        .HasColumnType("text");
+
                     b.Property<string>("LastModified")
                         .IsRequired()
                         .HasColumnType("text");
