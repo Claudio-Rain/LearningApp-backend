@@ -32,11 +32,29 @@ public class CollectionsController(AppDbContext context) : BaseApiController
         return NoContent();
     }
 
-    // deleteCollection: like deleteDoc, a missing row is not an error
+    // deleteCollection: the collection with everything inside it (sub-collections,
+    // their items and the items' study history), in one transaction, so the
+    // client makes a single call. A missing row is not an error.
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteCollection(string id)
     {
-        await context.Collections.Where(c => c.Id == id).ExecuteDeleteAsync();
+        var children = (await context.Collections.AsNoTracking()
+                .Where(c => c.ParentId != null).Select(c => new { c.Id, c.ParentId }).ToListAsync())
+            .ToLookup(c => c.ParentId!, c => c.Id);
+        var ids = new HashSet<string> { id };
+        var queue = new Queue<string>([id]);
+        while (queue.TryDequeue(out var current))
+            foreach (var child in children[current])
+                if (ids.Add(child)) queue.Enqueue(child);
+
+        await using var tx = await context.Database.BeginTransactionAsync();
+        var itemIds = context.LearningItems.Where(i => ids.Contains(i.CollectionId)).Select(i => i.Id);
+        await context.AttemptLogs.Where(a => itemIds.Contains(a.LearningItemId)).ExecuteDeleteAsync();
+        await context.CardProgress.Where(p => itemIds.Contains(p.LearningItemId)).ExecuteDeleteAsync();
+        await context.ExcludedItems.Where(e => itemIds.Contains(e.LearningItemId)).ExecuteDeleteAsync();
+        await context.LearningItems.Where(i => ids.Contains(i.CollectionId)).ExecuteDeleteAsync();
+        await context.Collections.Where(c => ids.Contains(c.Id)).ExecuteDeleteAsync();
+        await tx.CommitAsync();
         return NoContent();
     }
 }
