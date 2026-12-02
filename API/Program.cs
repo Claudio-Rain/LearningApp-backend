@@ -86,8 +86,11 @@ builder.Services.AddResponseCompression(opt =>
     opt.Providers.Add<BrotliCompressionProvider>();
     opt.Providers.Add<GzipCompressionProvider>();
 });
-builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Optimal);
-builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Optimal);
+// Fastest, not Optimal: .NET maps Brotli "Optimal" to quality 11, which took
+// ~13 s of server CPU to compress the full learning-items list (7 MB) before
+// the first byte went out. Quality 1 still shrinks JSON ~5x, in milliseconds.
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
 builder.Services.AddControllers(
     //opt =>
