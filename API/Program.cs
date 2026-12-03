@@ -1,26 +1,13 @@
 using System.Text.Json.Serialization;
 using API.Json;
 using API.Middleware;
-using Application.Core;
-using Application.Interfaces;
-using Domain;
-using FluentValidation;
-using Infraestructure.Photos;
-using Infraestructure.Security;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Persistence;
-using Infrastructure.Services;
 
 using System.IO.Compression;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
-
-using IHtmlSanitizer = Application.Interfaces.IHtmlSanitizer;
-
 
 // alwaysdata starts the app behind its proxy and says where to listen through
 // the IP and PORT variables; the app must bind exactly there. Locally they are
@@ -92,13 +79,7 @@ builder.Services.AddResponseCompression(opt =>
 builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
-builder.Services.AddControllers(
-    //opt =>
-    //{
-    //    var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-    //    opt.Filters.Add(new AuthorizeFilter(policy));
-    //}
-)
+builder.Services.AddControllers()
 // Leave unset fields out of responses, like Firestore does, so the frontend
 // sees `undefined` rather than `null`.
 .AddJsonOptions(opt =>
@@ -115,33 +96,7 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
 });
 
 builder.Services.AddCors();
-//builder.Services.AddMediatR();
-
-//builder.Services.AddScoped<IUserAccessor, UserAccessor>();
-builder.Services.AddScoped<IPhotoService, PhotoService>();
-builder.Services.AddSingleton<IHtmlSanitizer,HtmlSanitizerService>();
-
-//builder.Services.AddAutoMapper(typeof(MappingProfiles).Assembly);
-// builder.Services.AddValidatorsFromAssemblyContaining<CreatePostValidator>();
 builder.Services.AddTransient<ExceptionMiddleware>();
-
-//builder.Services.AddIdentityApiEndpoints<User>(opt =>
-//{
-//    opt.User.RequireUniqueEmail = true;
-//})
-//.AddRoles<IdentityRole>()
-//.AddEntityFrameworkStores<AppDbContext>();
-
-// builder.Services.AddAuthorizationBuilder()
-//     .AddPolicy("IsPostAuthor", policy =>
-//     {
-//         policy.Requirements.Add(new IsPostAuthor());
-//     }
-// );
-
-// builder.Services.AddTransient<IAuthorizationHandler, IsHostRequirementHandler>();
-builder.Services.Configure<CloudinarySettings>(builder.Configuration
-    .GetSection("CloudinarySettings"));
 
 var app = builder.Build();
 

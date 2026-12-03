@@ -11,8 +11,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Application", "Application\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Persistence", "Persistence\Persistence.csproj", "{224D841D-961F-4939-B25F-DD8918BE6AFE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infraestucture", "Infraestructure\Infraestucture.csproj", "{98547A66-A8BB-EB40-241C-1A6F0A9DBFED}"
-EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
 	ProjectSection(SolutionItems) = preProject
 		learning-item-content.md = learning-item-content.md
@@ -40,10 +38,6 @@ Global
 		{224D841D-961F-4939-B25F-DD8918BE6AFE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{224D841D-961F-4939-B25F-DD8918BE6AFE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{224D841D-961F-4939-B25F-DD8918BE6AFE}.Release|Any CPU.Build.0 = Release|Any CPU
-		{98547A66-A8BB-EB40-241C-1A6F0A9DBFED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{98547A66-A8BB-EB40-241C-1A6F0A9DBFED}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{98547A66-A8BB-EB40-241C-1A6F0A9DBFED}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{98547A66-A8BB-EB40-241C-1A6F0A9DBFED}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

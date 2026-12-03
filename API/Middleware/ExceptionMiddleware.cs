@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Application.Core;
-using FluentValidation;
-using Microsoft.AspNetCore.Mvc;
 
 namespace API.Middleware;
 
@@ -13,10 +11,6 @@ public class ExceptionMiddleware(ILogger<ExceptionMiddleware> logger, IHostEnvir
         try
         {
             await next(context);
-        }
-        catch (ValidationException ex)
-        {
-            await HandleValidationException(context, ex);
         }
         // Kestrel's own rejections (body over the size limit, malformed request)
         // carry the right status, e.g. 413; they aren't server errors.
@@ -45,37 +39,5 @@ public class ExceptionMiddleware(ILogger<ExceptionMiddleware> logger, IHostEnvir
         var json = JsonSerializer.Serialize(response);
 
         await context.Response.WriteAsync(json);
-    }
-
-    private static async Task HandleValidationException(HttpContext context, ValidationException ex)
-    {
-        var validationErrors = new Dictionary<string, string[]>();
-
-        if (ex.Errors is not null)
-        {
-            foreach (var error in ex.Errors)
-            {
-                if (validationErrors.TryGetValue(error.PropertyName, out var existingErrors))
-                {
-                    validationErrors[error.PropertyName] = [.. existingErrors, error.ErrorMessage];
-                }
-                else
-                {
-                    validationErrors[error.PropertyName] = [error.ErrorMessage];
-                }
-            }
-        }
-
-        context.Response.StatusCode = StatusCodes.Status400BadRequest;
-
-        var validationProblemDetails = new ValidationProblemDetails(validationErrors)
-        {
-            Status = StatusCodes.Status400BadRequest,
-            Type = "ValidationFailure",
-            Title = "Validation error",
-            Detail = "One or more valdiation errors has occurred"
-        };
-
-        await context.Response.WriteAsJsonAsync(validationProblemDetails);
     }
 }
