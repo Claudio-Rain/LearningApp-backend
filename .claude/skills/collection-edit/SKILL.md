@@ -1,0 +1,157 @@
+---
+name: collection-edit
+description: Shortcuts for creating or changing a LearningApp collection's questions in the production DB (new question sets, translate, reorder, rewrite, fix). Use when the user names a collection and asks for questions or changes to them.
+---
+
+# Changing a collection's questions
+
+This is a toolbox and a known-good path, not a procedure to follow to the letter. The user's
+request always wins: if they want something the script doesn't cover (another language, a
+different layout, only some items, new questions), adapt, edit the data by hand, or extend
+the script.
+
+The tool is `LearningApp-backend/tools/content/content.mjs` (run from `LearningApp-backend`).
+It already knows the DB access, the schema and the content format, so there's usually no need
+to rediscover those.
+
+## Getting the data
+`node tools/content/content.mjs pull "<part of the title>"` lists the items (position,
+difficulty, title) and saves them in `../content-work/<slug>/`: `items.json` (raw rows) and
+`all.txt` (all the text, in an easy-to-translate form). Several collections can share a title
+(e.g. two "Concurrency", under MIDDLE and SENIOR): pull then lists each one's path and Id, and
+`pull <Id>` takes that one. The path (L1, MIDDLE, SENIOR...) hints how deep the questions should go. Sometimes the printed titles are all
+you need (e.g. for reordering).
+
+## Common edits
+- **Translation, translated part first and then the English original** (what the user asked
+  for the first time, in Persian): write `<dir>/fa.txt` with the same structure as `all.txt`
+  (usually in one go), then `build --lang fa`.
+  The format: `=== <position>` starts an item, `§` lines separate segments, `⟦n⟧` are formulas
+  and `«k|text»` marked text (bold, colour): keep them all, anywhere in the sentence.
+  `#CALLOUT/#DIAGRAM/#PLOT...` are titles and labels. build checks it all and says exactly
+  which segment is off.
+- **Reordering**: `build --order <current positions in the new order>`. A sensible default is
+  basic → advanced: each concept before its exercises, Basic → Medium → Exam.
+- **Anything else** (rewording, fixing an answer, a different layout): edit `items.json`
+  directly (with a small node snippet or by hand), then `build --raw`.
+- Options can be combined (`--lang fa --order ...`).
+
+## New questions
+Finding the empty collections of a category: walk the tree with a recursive CTE on `ParentId`, because only top-level
+collections carry `CategoryId` (children have it NULL). A collection with children is a folder: "empty" means
+a leaf with 0 items (2026-12-02: English had 8 folders and 16 empty leaves under them).
+Write them in markdown in one file, each item starting with `=== <title>`, then
+`add ../content-work/<slug> <file.md>` (pull the collection first, even if it's empty; a title
+that matches exactly wins over partial matches). It converts with the app's own converter
+(`LearningApp-frontend/src/utils/markdown.ts`), so the result is exactly what the app makes from
+Claude's answers. What renders:
+- `> [!tag] Title` callouts. Tags: definition, theorem/key/rule, tip/intuition, warning/pitfall/mistake,
+  example, summary/tldr, note/info (Spanish tags work too). Code blocks inside a callout are fine.
+- ```` ```csharp ```` code, ```` ```mermaid ```` diagrams, ```` ```plot ```` interactive plots
+  (spec: `src/utils/plotSpec.ts`), tables, lists, headings, `---`.
+- `$x$` / `$$x$$` math, `==highlight==`, `==text=={.green}`, `[text]{.blue}` coloured text.
+Add `--at-start` to put the new items before the existing ones.
+What the user liked best (concurrency, 2026-11-30): **practical, conversational** sets over
+textbook definitions: "why do I need X", "where will I find it in a real app", "what does a
+real app using it look like", "the 80% you use daily", "pros/cons", "let's implement it", and
+"situation: we need to do Y, how do I start?" with code that grows step by step.
+Conventions so far: titles start with `L1`/`L2`/`L3` (that sets Difficulty), English for
+programming collections. **Every title is a question ending in `?`**, concept cards too: it's
+the front of a flashcard ("How do I swap a service in an integration test?", not "Swapping
+services in integration tests"; "What's the difference between X and Y?", not "X vs Y").
+Check before building: `grep '^=== ' file.md | grep -v '?$'` must print nothing. Ordering basic → advanced and mixing theory with "Practice:" items
+(predict the output, write the function, edge cases) worked well for `strings` (19 items).
+
+## How a card should read (the standard, 2026-12-02)
+Agreed with the user while rewriting `L1 Vector multiplication`. This is about the answer (the
+back); the rules for the question (the title) stay as they are above. It applies to new cards
+and to cards being rewritten, in every domain.
+
+**General**
+- **Plain words first.** Open with a `tip` callout "In plain words": what this is, what question
+  or problem it answers, when you'd use it. A concrete picture helps (pushing a box, a shadow,
+  a wrench). This is the "aah, so that's what it really means" moment; without it the card
+  feels abstract even when it is correct.
+- **Never drop the formal part, put it next to the plain one.** Plain sentence + its formula,
+  code, rule or definition side by side. Then the formal definition, then *why* it works.
+  Cutting formulas to simplify was rejected just as much as formulas with no explanation.
+- **No untranslated jargon.** Every technical term (scalar, commutative, coplanar, determinant,
+  normal, tesla…) gets a one-line meaning the first time it appears.
+- **Exercises: context → plan → meaning.** What is happening, the plan in 2-3 steps, then the
+  worked steps, then what the answer means (why positive, what the unit says).
+- **No Persian under braces or in subscripts.** KaTeX draws it as loose, unjoined letters, even with
+  `\displaystyle` (user screenshots 2026-12-02). Keep the formula Persian-free and label it in a normal paragraph
+  below ("$2.5$ = عدد، $\text{m}$ = یکا"); write `V(\text{الماس})`, not `V_{\text{الماس}}`. A plain
+  normal-size `\text{اندازه}` in a formula is fine.
+- **Connect cards.** If the idea already appeared ("the projection is the shadow from the dot
+  product card"), say so.
+- **Visuals explain themselves.** Nothing drawn without a label saying what it is (an unlabeled
+  shaded rectangle was rejected: "alguien lo ve y dice qué onda"). Put values on the arrows and
+  round them so the arithmetic shown adds up (3 × 0.81 = 2.43, not 2.44).
+
+**Per domain**
+- **Math / physics:** a formula beside each plain sentence; plots with labelled, rounded values.
+  Models: cards 2 (dot product) and 5 (work) of Physics `3.3 The dot product` (was `L1 Vector multiplication`).
+- **Structure (2026-12-02, user liked it):** a category is split into numbered chapters (`1 Trigonometry · مثلثات`,
+  empty parent collections) with numbered subcollections of 4-12 cards (`1.1 …`, `ParentId` = chapter), in learning
+  order, concept before its exercises. Numbering starts at 1, never 0 or x.0 (user rejected `0.1`/`2.0`):
+  inserting before existing ones = renumber the rest. Moving cards = UPDATE `LearningItems.CollectionId/Position/LastModified`
+  (study history is per item, nothing else references collections). Pattern: `content-work/physics-restructure.sql`.
+- **Programming:** the practical, conversational style under "New questions"; the formal part is
+  the code, growing step by step.
+- **Languages / idioms:** plain words = what it means, the situation you'd say it in, an
+  example; the literal meaning or grammar after. The existing rules still hold (options on the
+  front and the answer only on the back, Spanish gloss for uncommon English, light-romantic
+  Persian pictures).
+- **Trading:** plain words = what it tells you about the market and what you'd do with it; then
+  the indicator's formula or exact rules, a chart example, and when it fails.
+  (Languages and trading are a first guess, not yet reviewed with the user: adjust on feedback.)
+
+## Previewing in the local DB (only when the user asks)
+Not part of the normal flow: by default, push straight to production as above. Use this only
+when the user asks to see changes locally first. `push <dir> --local` applies `update.sql` to
+the local Postgres (Docker container `learningapp-backend-postgres-1`) and keeps `update.sql`, so
+the same changes can be pushed to production afterwards with a plain `push`.
+- Start the DB: `PG_PORT=5440 docker compose up -d` in `LearningApp-backend` (the PC runs native
+  PostgreSQL on 5432-5434).
+- Refresh it from production when it's stale: dump the current local DB to `backups/local/`
+  first, then `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` and pipe the latest
+  `backups/server/*.sql.gz` into `docker exec -i <container> psql -U admin -d learningdatabase`
+  (use the container's psql 17: the dumps start with `\restrict`, which psql 15 doesn't know).
+- Backend: in `LearningApp-backend/API`,
+  `ConnectionStrings__DefaultConnection="Host=localhost;Port=5440;Database=learningdatabase;Username=admin;Password=secret" dotnet run`.
+- Frontend: `npm run dev` in `LearningApp-frontend` → http://localhost:5173. The web app calls
+  `/api` on the origin it was loaded from, which Vite proxies to the local backend, so nothing
+  reaches production (only the Chrome extension talks to alwaysdata). That origin keeps its own
+  IndexedDB cache: the user presses Pull to see fresh data. If they worry about production,
+  this is the explanation they needed.
+
+## Adding diagrams to existing questions
+Insert `{type:'diagram', attrs:{source}}` nodes into `items.json` with a small node script (list
+of `[position, before-block-index, mermaid]`; print an outline of headings first to pick the
+spots), then `build --raw`. In mermaid labels write `<`/`>` as `#lt;`/`#gt;`. `add` and
+`build --raw` parse every diagram with the app's mermaid (`check-diagrams.mjs`) and stop on
+errors. Skip questions where a diagram would only add noise (pure syntax explanations).
+
+## Removing questions
+`remove ../content-work/<slug> 22,23,24` (positions from the last pull) deletes them with their
+study history (AttemptLogs, CardProgress, ExcludedItems) and renumbers the rest. Suggest
+candidates (duplicates, content covered elsewhere) but let the user pick: it's their study history.
+
+The app keeps a local cache (IndexedDB) and syncs. Since 2026-11-30 a pull also drops synced
+categories, collections and items that no longer exist on the server
+(`src/database/sync/vanished.ts`), so deleting directly in the DB is safe: the user just
+reloads. Records with pending local changes are kept.
+
+## Applying
+`node tools/content/content.mjs push ../content-work/<slug>` takes a backup and applies
+everything in one transaction, then renames `update.sql` to `applied-<date>.sql` so it can't
+be applied twice. Run `push` from the Bash tool (Git Bash), not PowerShell: there `bash` is WSL and
+can't find `backup-server.sh` from a Windows path. New collections: insert the `Collections` row by SQL
+(CategoryId, Order, Title, Description, Starred, NumberOfItems 0), then `pull <Id>`. The user doesn't need to be asked first; tell them afterwards
+what changed and where the backup is.
+
+## Why this exists
+The first time, this job took around 30 tool calls and a noticeable share of the user's usage,
+mostly spent rediscovering things. Pull → edit → build → push usually takes about 5 calls.
+Keep it light when you can, but not at the cost of what the user is asking for.
