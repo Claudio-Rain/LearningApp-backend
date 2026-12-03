@@ -133,6 +133,16 @@ spots), then `build --raw`. In mermaid labels write `<`/`>` as `#lt;`/`#gt;`. `a
 `build --raw` parse every diagram with the app's mermaid (`check-diagrams.mjs`) and stop on
 errors. Skip questions where a diagram would only add noise (pure syntax explanations).
 
+## Pictures and animations
+No GIFs and nothing to install (no ImageMagick, ffmpeg or Python needed). Pictures are SVG written
+by hand as text and stored in the card as an `image` node whose `src` is
+`data:image/svg+xml;base64,…` (insert it into `items.json` with a node script, then `build --raw`).
+For motion, use SMIL tags (`<animate>`, `<animateTransform>`, `<animateMotion>`), not CSS keyframes:
+the app spots `<animate` in the SVG (`src/utils/animatedSvg.ts`) and shows it inline with
+play/pause, start over and a timeline (`AnimatedSvg.vue`); it plays twice, then rests on the last frame.
+To check how drawings look before pushing, open them in a browser (headless Edge/Chrome
+`--screenshot` works) rather than guessing.
+
 ## Removing questions
 `remove ../content-work/<slug> 22,23,24` (positions from the last pull) deletes them with their
 study history (AttemptLogs, CardProgress, ExcludedItems) and renumbers the rest. Suggest
