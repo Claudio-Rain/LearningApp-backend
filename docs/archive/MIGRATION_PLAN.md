@@ -1,3 +1,6 @@
+> **📦 ARCHIVED 2026-12-03: out of date, kept for history only. Don't follow it.**
+> The Firebase → alwaysdata migration finished on 2026-11-29.
+
 # Moving LearningApp off Firebase: what's done, what's left
 
 **2026-11-29: done.** The app and the extension run on the API and Postgres
