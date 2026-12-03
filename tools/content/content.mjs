@@ -32,6 +32,20 @@ const PSQL = `psql -v ON_ERROR_STOP=1 -h postgresql-${ACCOUNT}.alwaysdata.net -U
 const LANGS = { fa: 'فارسی', es: 'Español', de: 'Deutsch', fr: 'Français', it: 'Italiano', pt: 'Português' }
 const LATEX_WORDS = { fa: { Area: 'مساحت', but: 'اما', 'such that': 'به طوری که' } }
 
+// The rich title the app shows (math rendered), rebuilt from the plain Title every time it is
+// written: "fa / en" becomes one paragraph per language, "$...$" becomes inline math.
+// Without it the app shows the raw LaTeX, and a stale one shows an old title.
+const titleDoc = title => ({
+  type: 'doc',
+  content: title.split(' / ').map(part => ({
+    type: 'paragraph',
+    content: part.split(/(\$[^$]+\$)/).filter(Boolean).map(s => s.startsWith('$') && s.endsWith('$') && s.length > 2
+      ? { type: 'mathInline', attrs: { latex: s.slice(1, -1) } }
+      : { type: 'text', text: s }),
+  })),
+})
+const titleSql = title => `"TitleContent"=${lit(JSON.stringify(titleDoc(title)))}::jsonb`
+
 const sql = (query, extraArgs = '-At') =>
   execFileSync('ssh', ['-o', 'BatchMode=yes', SSH, `${PSQL} ${extraArgs}`], { input: query, encoding: 'utf8', maxBuffer: 1 << 28 })
 const lit = s => { if (s.includes('$Q$')) throw new Error('$Q$ in text'); return '$Q$' + s + '$Q$' }
@@ -216,11 +230,11 @@ function build(dir, args) {
       if (segs.length) throw new Error(`${where}: ${segs.length} extra segments`)
       const content = { type: 'doc', content: [heading(LANGS[lang] || lang), ...blocks, heading('English'), ...it.Content.content] }
       title = `${tTitle} / ${it.Title}`
-      set.push(`"Title"=${lit(title)}`, `"Content"=${lit(JSON.stringify(content))}::jsonb`)
+      set.push(`"Title"=${lit(title)}`, titleSql(title), `"Content"=${lit(JSON.stringify(content))}::jsonb`)
     }
     else if (opt.raw) {
       // Free-form edits: whatever was changed by hand in items.json (Title, Content, Difficulty...)
-      set.push(`"Title"=${lit(it.Title)}`, `"Content"=${lit(JSON.stringify(it.Content))}::jsonb`,
+      set.push(`"Title"=${lit(it.Title)}`, titleSql(it.Title), `"Content"=${lit(JSON.stringify(it.Content))}::jsonb`,
         `"Difficulty"=${Number(it.Difficulty)}`, `"Priority"=${Number(it.Priority)}`)
     }
     const pos = newPos[it.Position] ?? it.Position
@@ -275,7 +289,7 @@ async function add(dir, file, flag) {
     })
     const content = markdownToTiptap(body.trim())
     created.push({ Position: pos + 1, Content: content })
-    out += `INSERT INTO "LearningItems" ("Id","CollectionId","Title","TitleContent","Content","Priority","Difficulty","DateCreated","LastModified","Position") VALUES (${lit(crypto.randomUUID())}, ${lit(col.id)}, ${lit(title)}, NULL, ${lit(JSON.stringify(content))}::jsonb, NULL, ${diff ? Number(diff) : 'NULL'}, ${lit(now)}, ${lit(now)}, ${++pos});\n`
+    out += `INSERT INTO "LearningItems" ("Id","CollectionId","Title","TitleContent","Content","Priority","Difficulty","DateCreated","LastModified","Position") VALUES (${lit(crypto.randomUUID())}, ${lit(col.id)}, ${lit(title)}, ${lit(JSON.stringify(titleDoc(title)))}::jsonb,${lit(JSON.stringify(content))}::jsonb, NULL, ${diff ? Number(diff) : 'NULL'}, ${lit(now)}, ${lit(now)}, ${++pos});\n`
     console.log(`${pos}. ${title}  (${content.content.map(b => b.type).join(',')})`)
     n++
   }
@@ -308,9 +322,19 @@ function remove(dir, list) {
   console.log(`${gone.length} to delete, ${pos} remain -> update.sql (run push)`)
 }
 
-function push(dir) {
-  if (!dir) throw new Error('usage: push <dir>')
+// The local copy (LearningApp-backend/docker-compose.yml) to preview changes before production.
+const LOCAL_CONTAINER = 'learningapp-backend-postgres-1'
+
+function push(dir, flags = []) {
+  if (!dir) throw new Error('usage: push <dir> [--local]')
   const file = path.join(path.resolve(dir), 'update.sql')
+  if (flags.includes('--local')) {
+    // Keeps update.sql, so the same changes can go to production afterwards.
+    execFileSync('docker', ['exec', '-i', LOCAL_CONTAINER, 'psql', '-v', 'ON_ERROR_STOP=1', '-q', '-U', 'admin', '-d', 'learningdatabase'],
+      { input: fs.readFileSync(file, 'utf8'), stdio: ['pipe', 'inherit', 'inherit'] })
+    console.log(`Applied to the local DB (${LOCAL_CONTAINER}); update.sql kept for production`)
+    return
+  }
   execFileSync('bash', [path.join(BACKEND, 'backup-server.sh')], { stdio: 'inherit' })
   const res = sql(fs.readFileSync(file, 'utf8'), '-q')
   process.stdout.write(res)
@@ -326,6 +350,6 @@ try {
   else if (cmd === 'build') build(a, rest)
   else if (cmd === 'add') await add(a, rest[0], rest[1])
   else if (cmd === 'remove') remove(a, rest[0])
-  else if (cmd === 'push') push(a)
+  else if (cmd === 'push') push(a, rest)
   else { console.log('usage: pull "<title>" | build <dir> [--lang fa] [--order ...] [--raw] | add <dir> <items.md> | push <dir>'); process.exit(1) }
 } catch (e) { console.error('ERROR: ' + e.message); process.exit(1) }
