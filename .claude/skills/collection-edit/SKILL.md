@@ -140,6 +140,10 @@ by hand as text and stored in the card as an `image` node whose `src` is
 For motion, use SMIL tags (`<animate>`, `<animateTransform>`, `<animateMotion>`), not CSS keyframes:
 the app spots `<animate` in the SVG (`src/utils/animatedSvg.ts`) and shows it inline with
 play/pause, start over and a timeline (`AnimatedSvg.vue`); it plays twice, then rests on the last frame.
+Persian text in an SVG: an `<img>` can't use the page's fonts, so Windows drew it in Segoe UI (thin,
+odd digits; user compared with Mac 2026-12-04). After pushing new pictures, run
+`node embed-fa-font.mjs --write` in `content-work/fonttool` and push `../fix-fa-font`: it embeds a tiny
+Vazirmatn subset in every SVG that lacks one (font-family must list `Vazirmatn`).
 To check how drawings look before pushing, open them in a browser (headless Edge/Chrome
 `--screenshot` works) rather than guessing.
 
