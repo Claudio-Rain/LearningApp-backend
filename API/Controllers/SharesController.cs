@@ -125,6 +125,7 @@ public class SharesController(AppDbContext context) : ControllerBase
     // name ends in .png because some previewers go by the extension (a JPEG
     // cover still says image/jpeg in its Content-Type).
     [HttpGet("api/public/shares/{token}/cover.png")]
+    [HttpHead("api/public/shares/{token}/cover.png")]
     public async Task<IActionResult> GetCover(string token)
     {
         var cover = await context.SharedItems.AsNoTracking()
