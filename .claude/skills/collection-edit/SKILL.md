@@ -159,6 +159,60 @@ exist: `content-work/4-basics-4-1-pronouns-to-be-first-words/gen-img.mjs` does t
 To check how drawings look before pushing, open them in a browser (headless Edge/Chrome
 `--screenshot` works) rather than guessing.
 
+## Splitting a card
+`split ../content-work/<slug> <position> <cards.md>`: the first card in the file replaces the
+original (same Id, so its study history stays), the rest go right after it, later cards move down.
+Same markdown as `add`, plus `{{keep N}}` on its own line to reuse block N (1-based) of the original
+as it is (its picture, plot, table): print the original's block types first to pick N.
+It warns about titles without `?` and about a collection going over 12 cards.
+
+### When to split (any domain)
+The test: **would I want to be asked about each part on its own?** A flashcard tests one recall.
+If the back holds several independent things, each of which you could forget while remembering
+the others, it's several cards. First case: `3.4 Romantic phrases` card 6, a 5-row phrase table →
+5 cards (2026-12-05).
+
+Split:
+- **Lists of things to memorise separately**: phrases, words, formulas (the Maclaurin series of 5
+  functions), commands, HTTP methods when each is the point.
+- **Several unrelated questions in one title**: "What is linting, why is it needed, what are the
+  common tools and how do you use them?" → what/why is one card, the tools are another.
+- **A long answer that is really a chapter**: 4+ headings, each a topic you'd study on its own.
+
+Keep together (a scan of all 2087 cards on 2026-12-05 showed most "list-like" cards are these):
+- **Comparisons** ("X vs Y", "differences between A, B and C"): the contrast *is* the knowledge.
+- **Reviews and summary sheets** made on purpose (`5.3 Letter groups review`, "all the formulas on
+  one sheet"): they come after the single cards and train seeing things together.
+- **A rule with its examples** ("Pronounce these words: know, knee, knife…" trains the silent-k
+  rule; the words are the practice, not separate facts).
+- **"What is X and when do I use it"**: two halves of one idea. "Pros and cons", "cases where the
+  pattern applies" too.
+- Two short items that belong together ("Please / You're welcome", "Yes / No").
+
+When unsure, look at the collection: if the single items already have their own cards, the
+grouped card is a review: keep it.
+
+### How to split well
+- One part = one card, with a specific question as title ("How do you say 'I miss you' in
+  Persian?", "What is the Maclaurin series of $e^x$?", not "Romantic phrases 1"). Keep the
+  original order unless learning order says otherwise (basic → advanced).
+- Each card stands alone: someone who never saw the original must understand it. Write it to the
+  card standard above (plain words, then the formal part, domain rules included); a split is a
+  rewrite, not a cut.
+- What was shared (an intro, a tip, a definition, the setup of an exercise) goes to every card it
+  applies to, repeated if needed (the "دل = heart" tip went to "I miss you", which contains دل).
+- Pictures, plots and diagrams stay with the part they show (`{{keep N}}`); no new ones needed.
+- Link back where it helps ("the plain version from the 'I love you' card").
+- Over 12 cards: the tool warns. Move the new cards (or a coherent group) into a new numbered
+  subcollection right after this one (structure rules above), instead of letting it grow.
+
+### Checks the tool does for you
+`add` and `split` warn about titles without `?`, a collection over 12 cards, and **mixed lines
+that start with Persian/Arabic script**: the app lays the whole line out right-to-left and the
+English comes out scrambled ("!means heart ... دل"). Fix them before pushing: Persian alone on its
+line, or start the line in Latin ("delam (دلم) = my heart", not "دلم (delam) = my heart"). The same
+holds for any right-to-left language. Table cells are fine.
+
 ## Removing questions
 `remove ../content-work/<slug> 22,23,24` (positions from the last pull) deletes them with their
 study history (AttemptLogs, CardProgress, ExcludedItems) and renumbers the rest. Suggest

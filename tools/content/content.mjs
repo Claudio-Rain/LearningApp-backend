@@ -5,7 +5,8 @@
 //   node content.mjs build <dir> [--lang fa] [--order 1,2,11,...]
 //                                                     -> <dir>/update.sql + prints the new titles
 //   node content.mjs add <dir> <items.md>             -> new items from markdown ("=== <title>" per item)
-//   node content.mjs push <dir>                      -> backup-server.sh, then applies update.sql
+//   node content.mjs split <dir> <position> <cards.md> -> one card becomes several, right where it was
+//   node content.mjs push <dir>                     -> backup-server.sh, then applies update.sql
 //
 // all.txt holds every item's translatable text as segments:
 //   "=== <position>" starts an item, segments are separated by a line "§".
@@ -254,10 +255,9 @@ function build(dir, args) {
 // ```plot, tables, $math$, ==highlight==, [text]{.blue}.
 // File format: each item starts with a line "=== <title>"; the body is markdown.
 // Difficulty comes from an "L1/L2/L3" title prefix (or an optional "difficulty: n" first line).
-async function add(dir, file, flag) {
-  if (!dir || !file) throw new Error('usage: add <dir from pull> <items.md> [--at-start]')
-  const atStart = flag === '--at-start'
-  dir = path.resolve(dir)
+// Markdown file -> [{ title, diff, content }]. A line "{{keep N}}" reuses block N (1-based) of
+// `source` (the card being split) as it is: its picture, plot or table, without redrawing it.
+async function mdItems(file, source) {
   const front = path.resolve(BACKEND, '../LearningApp-frontend')
   const bundle = path.join(WORK, '.markdown.mjs')
   // bin/esbuild is a node script on Windows but the native binary on macOS/Linux
@@ -267,19 +267,11 @@ async function add(dir, file, flag) {
     path.join(front, 'src/utils/markdown.ts'), '--bundle', '--platform=node', '--format=esm',
     '--loader:.vue=empty', '--log-level=error', `--outfile=${bundle}`])
   const { markdownToTiptap } = await import('file:///' + bundle.replace(/\\/g, '/') + '?' + Date.now())
-  const col = JSON.parse(fs.readFileSync(path.join(dir, 'collection.json'), 'utf8'))
-  const existing = JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8'))
-  const now = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 19) + '-03:00'
   const text = fs.readFileSync(path.resolve(file), 'utf8').replace(/\r/g, '')
-  const chunks = text.split(/^=== /m).slice(1)
-  let out = 'BEGIN;\n', n = 0
-  const created = []
-  // --at-start: new items take positions 1..n and the existing ones move down by n
-  let pos = atStart ? 0 : Math.max(0, ...existing.map(i => i.Position ?? 0))
-  if (atStart) out += `UPDATE "LearningItems" SET "Position"="Position"+${chunks.length}, "LastModified"=${lit(now)} WHERE "CollectionId"=${lit(col.id)};\n`
-  for (const chunk of chunks) {
+  return text.split(/^=== /m).slice(1).map(chunk => {
     const nl = chunk.indexOf('\n')
     const title = chunk.slice(0, nl).trim()
+    if (!title.endsWith('?')) console.warn(`WARNING: title is not a question: ${title}`)
     let body = chunk.slice(nl + 1)
     let diff = /^L(\d)\b/.exec(title)?.[1]
     const d = /^difficulty:\s*(\d)\s*\n/.exec(body); if (d) { diff = d[1]; body = body.slice(d[0].length) }
@@ -290,10 +282,80 @@ async function add(dir, file, flag) {
       const bytes = fs.readFileSync(path.join(path.dirname(path.resolve(file)), rel))
       return `](data:${mime};base64,${bytes.toString('base64')})`
     })
+    body = body.replace(/^\{\{keep (\d+)\}\}$/gm, 'KEEPBLOCK$1')
     const content = markdownToTiptap(body.trim())
-    created.push({ Position: pos + 1, Content: content })
-    out += `INSERT INTO "LearningItems" ("Id","CollectionId","Title","TitleContent","Content","Priority","Difficulty","DateCreated","LastModified","Position") VALUES (${lit(crypto.randomUUID())}, ${lit(col.id)}, ${lit(title)}, ${lit(JSON.stringify(titleDoc(title)))}::jsonb,${lit(JSON.stringify(content))}::jsonb, NULL, ${diff ? Number(diff) : 'NULL'}, ${lit(now)}, ${lit(now)}, ${++pos});\n`
-    console.log(`${pos}. ${title}  (${content.content.map(b => b.type).join(',')})`)
+    content.content = content.content.map(b => {
+      const m = b.type === 'paragraph' && /^KEEPBLOCK(\d+)$/.exec(b.content?.[0]?.text ?? '')
+      if (!m) return b
+      const kept = source?.Content.content[m[1] - 1]
+      if (!kept) throw new Error(`{{keep ${m[1]}}} in "${title}": the source card has no block ${m[1]}`)
+      return kept
+    })
+    // A paragraph that starts in Persian/Arabic script but also holds Latin words is laid out
+    // right-to-left by the app, which scrambles the English. Table cells are fine.
+    const plain = n => n.text ?? (n.content || []).map(plain).join('')
+    const walk = n => {
+      if (n.type === 'table') return
+      if (n.type === 'paragraph') {
+        const s = plain(n)
+        if (/^[^\p{L}]*[֐-ࣿ]/u.test(s) && /[A-Za-z]{3}/.test(s))
+          console.warn(`WARNING: "${title}": line starts right-to-left but holds English: ${s.slice(0, 60)}`)
+      }
+      ;(n.content || []).forEach(walk)
+    }
+    walk(content)
+    return { title, diff, content }
+  })
+}
+
+const insertSql = (col, it, pos, now) =>
+  `INSERT INTO "LearningItems" ("Id","CollectionId","Title","TitleContent","Content","Priority","Difficulty","DateCreated","LastModified","Position") VALUES (${lit(crypto.randomUUID())}, ${lit(col.id)}, ${lit(it.title)}, ${lit(JSON.stringify(titleDoc(it.title)))}::jsonb,${lit(JSON.stringify(it.content))}::jsonb, NULL, ${it.diff ? Number(it.diff) : 'NULL'}, ${lit(now)}, ${lit(now)}, ${pos});\n`
+
+// Split one card into several: the first new card replaces the original (same Id, so its study
+// history stays), the others go right after it and the later cards move down.
+async function split(dir, posArg, file) {
+  if (!dir || !posArg || !file) throw new Error('usage: split <dir> <position> <cards.md>')
+  dir = path.resolve(dir)
+  const col = JSON.parse(fs.readFileSync(path.join(dir, 'collection.json'), 'utf8'))
+  const items = JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8'))
+  const pos = Number(posArg)
+  const orig = items.find(i => i.Position === pos)
+  if (!orig) throw new Error(`no item at position ${pos}`)
+  const parts = await mdItems(file, orig)
+  if (parts.length < 2) throw new Error('a split needs at least 2 cards')
+  const now = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 19) + '-03:00'
+  const [first, ...rest] = parts
+  let out = 'BEGIN;\n'
+  out += `UPDATE "LearningItems" SET "Position"="Position"+${rest.length}, "LastModified"=${lit(now)} WHERE "CollectionId"=${lit(col.id)} AND "Position">${pos};\n`
+  out += `UPDATE "LearningItems" SET "Title"=${lit(first.title)}, ${titleSql(first.title)}, "Content"=${lit(JSON.stringify(first.content))}::jsonb, "LastModified"=${lit(now)}${first.diff ? `, "Difficulty"=${Number(first.diff)}` : ''} WHERE "Id"=${lit(orig.Id)};\n`
+  rest.forEach((it, i) => { out += insertSql(col, it, pos + 1 + i, now) })
+  checkDiagrams(dir, parts.map((p, i) => ({ Position: pos + i, Content: p.content })))
+  out += `UPDATE "Collections" SET "NumberOfItems"=(select count(*) from "LearningItems" where "CollectionId"=${lit(col.id)}), "LastModified"=${lit(now)} WHERE "Id"=${lit(col.id)};\nCOMMIT;\n`
+  fs.writeFileSync(path.join(dir, 'update.sql'), out)
+  console.log(`- ${pos}. ${orig.Title}`)
+  parts.forEach((p, i) => console.log(`${pos + i}. ${p.title}  (${p.content.content.map(b => b.type).join(',')})`))
+  const total = items.length + rest.length
+  if (total > 12) console.warn(`WARNING: the collection now has ${total} cards (aim for 4-12): consider a new subcollection`)
+  console.log(`${parts.length} cards from 1 -> ${path.join(dir, 'update.sql')} (run push)`)
+}
+
+async function add(dir, file, flag) {
+  if (!dir || !file) throw new Error('usage: add <dir from pull> <items.md> [--at-start]')
+  const atStart = flag === '--at-start'
+  dir = path.resolve(dir)
+  const col = JSON.parse(fs.readFileSync(path.join(dir, 'collection.json'), 'utf8'))
+  const existing = JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8'))
+  const now = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 19) + '-03:00'
+  const parts = await mdItems(file)
+  let out = 'BEGIN;\n', n = 0
+  const created = []
+  // --at-start: new items take positions 1..n and the existing ones move down by n
+  let pos = atStart ? 0 : Math.max(0, ...existing.map(i => i.Position ?? 0))
+  if (atStart) out += `UPDATE "LearningItems" SET "Position"="Position"+${parts.length}, "LastModified"=${lit(now)} WHERE "CollectionId"=${lit(col.id)};\n`
+  for (const it of parts) {
+    created.push({ Position: pos + 1, Content: it.content })
+    out += insertSql(col, it, ++pos, now)
+    console.log(`${pos}. ${it.title}  (${it.content.content.map(b => b.type).join(',')})`)
     n++
   }
   checkDiagrams(dir, created)
@@ -352,6 +414,7 @@ try {
   if (cmd === 'pull') pull(a)
   else if (cmd === 'build') build(a, rest)
   else if (cmd === 'add') await add(a, rest[0], rest[1])
+  else if (cmd === 'split') await split(a, rest[0], rest[1])
   else if (cmd === 'remove') remove(a, rest[0])
   else if (cmd === 'push') push(a, rest)
   else { console.log('usage: pull "<title>" | build <dir> [--lang fa] [--order ...] [--raw] | add <dir> <items.md> | push <dir>'); process.exit(1) }
