@@ -12,7 +12,7 @@ namespace API.Controllers;
 /// Public links to single cards. Making, reading and revoking a card's link
 /// goes through the API key like everything else; reading a shared card by its
 /// token is under /api/public, which ApiKeyMiddleware lets through, and returns
-/// only that card's title and content.
+/// that card and, read-only, the other cards of its collection.
 /// </summary>
 [ApiController]
 public class SharesController(AppDbContext context) : ControllerBase
@@ -83,6 +83,42 @@ public class SharesController(AppDbContext context) : ControllerBase
         // so an edit or a revoke shows up soon.
         Response.Headers.CacheControl = "public, max-age=60";
         return new SharedCard(item.Title, item.TitleContent, item.Content, collectionTitle, share.CoverMimeType is not null);
+    }
+
+    public record SharedEntry(string Title, JsonDocument? TitleContent);
+    public record SharedCollection(string? Title, int Start, List<SharedEntry> Items);
+
+    // The shared card's collection, titles only, in the collection's order;
+    // Start is where the shared card sits. A link to one card lets its reader
+    // go through the rest of that collection. Public: no API key.
+    [HttpGet("api/public/shares/{token}/collection")]
+    public async Task<ActionResult<SharedCollection>> GetSharedCollection(string token)
+    {
+        var shared = await SharedCardQuery.Find(context, token);
+        if (shared is null) return NotFound();
+        var (_, item, collectionTitle) = shared.Value;
+        var items = await SharedCardQuery.Siblings(context, item.CollectionId)
+            .Select(i => new { i.Id, i.Title, i.TitleContent })
+            .ToListAsync();
+        Response.Headers.CacheControl = "public, max-age=60";
+        return new SharedCollection(
+            collectionTitle,
+            Math.Max(0, items.FindIndex(i => i.Id == item.Id)),
+            items.Select(i => new SharedEntry(i.Title, i.TitleContent)).ToList());
+    }
+
+    // One card of the shared card's collection, by its place in that order.
+    [HttpGet("api/public/shares/{token}/collection/{index:int}")]
+    public async Task<ActionResult<SharedCard>> GetSharedSibling(string token, int index)
+    {
+        if (index < 0) return NotFound();
+        var shared = await SharedCardQuery.Find(context, token);
+        if (shared is null) return NotFound();
+        var (_, item, collectionTitle) = shared.Value;
+        var sibling = await SharedCardQuery.Siblings(context, item.CollectionId).Skip(index).FirstOrDefaultAsync();
+        if (sibling is null) return NotFound();
+        Response.Headers.CacheControl = "public, max-age=60";
+        return new SharedCard(sibling.Title, sibling.TitleContent, sibling.Content, collectionTitle, false);
     }
 
     // The preview picture. Public: link previews fetch it without any key. The

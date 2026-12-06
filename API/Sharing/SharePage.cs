@@ -29,6 +29,15 @@ public static class SharedCardQuery
             .FirstOrDefaultAsync();
         return (share, item, collectionTitle);
     }
+
+    /// <summary>A collection's cards in the app's order: by Position (unordered ones last), then title.</summary>
+    public static IQueryable<LearningItem> Siblings(AppDbContext context, string collectionId) =>
+        context.LearningItems.AsNoTracking()
+            .Where(i => i.CollectionId == collectionId)
+            .OrderBy(i => i.Position == null)
+            .ThenBy(i => i.Position)
+            .ThenBy(i => i.Title)
+            .ThenBy(i => i.Id);
 }
 
 /// <summary>
