@@ -106,12 +106,32 @@ public static class SharePage
     {
         if (content is null) return null;
         var text = new StringBuilder();
-        Collect(content.RootElement, text);
+        var blocks = content.RootElement.TryGetProperty("content", out var top) && top.ValueKind == JsonValueKind.Array
+            ? top.EnumerateArray().ToList()
+            : [];
+        // Labels before the text ("فارسی", "English", a heading) say nothing in a preview.
+        foreach (var block in blocks.SkipWhile(IsLabel)) Collect(block, text);
         var flat = string.Join(' ', text.ToString().Split((char[])[' ', '\n', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries));
         if (flat.Length == 0) return null;
         if (flat.Length <= DescriptionLength) return flat;
         var cut = flat.LastIndexOf(' ', DescriptionLength);
         return flat[..(cut > DescriptionLength / 2 ? cut : DescriptionLength)] + "…";
+    }
+
+    // A heading, or a short paragraph that is all bold (a section label).
+    private static bool IsLabel(JsonElement block)
+    {
+        var type = block.TryGetProperty("type", out var t) ? t.GetString() : null;
+        if (type == "heading") return true;
+        if (type != "paragraph" || !block.TryGetProperty("content", out var parts) || parts.ValueKind != JsonValueKind.Array) return false;
+        var texts = parts.EnumerateArray().ToList();
+        if (texts.Count == 0) return true;
+        var allBold = texts.All(p =>
+            p.TryGetProperty("marks", out var marks) && marks.ValueKind == JsonValueKind.Array
+            && marks.EnumerateArray().Any(m => m.TryGetProperty("type", out var mt) && mt.GetString() == "bold"));
+        var words = string.Concat(texts.Select(p => p.TryGetProperty("text", out var x) ? x.GetString() : ""))
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        return allBold && words <= 4;
     }
 
     // Tiptap JSON: text lives in "text" nodes; blocks are separated by a space.
