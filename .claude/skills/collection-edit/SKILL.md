@@ -68,6 +68,12 @@ back); the rules for the question (the title) stay as they are above. It applies
 and to cards being rewritten, in every domain.
 
 **General**
+- **One situation, one straight answer, low density (2026-12-06, strings).** The question is a concrete
+  situation with one answer ("How do you get the domain out of `ana@example.com`?", "Why doesn't `s.Trim();` change
+  `s`?"), not a topic ("How do you search inside a string?") and not a list of APIs ("…: `Substring`, ranges and
+  `Trim`?"). The back starts with that answer in a line of code, then why, then at most one common-mistake callout
+  and one short note. No tables of 6 methods, no side topics: the user rejected those as too dense to answer.
+  Keep sets lean: strings went 19 → 37 (rejected) → 16.
 - **Plain words first.** Open with a `tip` callout "In plain words": what this is, what question
   or problem it answers, when you'd use it. A concrete picture helps (pushing a box, a shadow,
   a wrench). This is the "aah, so that's what it really means" moment; without it the card
@@ -99,6 +105,10 @@ and to cards being rewritten, in every domain.
   (study history is per item, nothing else references collections). Pattern: `content-work/physics-restructure.sql`.
 - **Programming:** the practical, conversational style under "New questions"; the formal part is
   the code, growing step by step.
+- **Databases (MSSQL, 2026-12-06):** general SQL problems from everyday work, answered in that engine's dialect
+  ("How do you get the latest order of each customer?" → `ROW_NUMBER` in T-SQL), not dialect trivia, and no
+  "vs other DBs" notes (the old set had them on 20 of 30 cards). One shared sample schema (`Customers`, `Orders`)
+  so the cards connect. Mention another engine in one line only where people expect it (`TOP` vs `LIMIT`).
 - **Languages / idioms:** plain words = what it means, the situation you'd say it in, an
   example; the literal meaning or grammar after. The existing rules still hold (options on the
   front and the answer only on the back, Spanish gloss for uncommon English, light-romantic
@@ -143,7 +153,9 @@ play/pause, start over and a timeline (`AnimatedSvg.vue`); it plays twice, then 
 Persian text in an SVG: an `<img>` can't use the page's fonts, so Windows drew it in Segoe UI (thin,
 odd digits; user compared with Mac 2026-12-04). After pushing new pictures, run
 `node embed-fa-font.mjs --write` in `content-work/fonttool` and push `../fix-fa-font`: it embeds a tiny
-Vazirmatn subset in every SVG that lacks one (font-family must list `Vazirmatn`).
+Vazirmatn subset in every SVG that lacks one (font-family must list `Vazirmatn`). On the Mac that folder doesn't
+exist: `content-work/4-basics-4-1-pronouns-to-be-first-words/gen-img.mjs` does the same per picture with
+`pyftsubset` (fonttools in a venv) and Vazirmatn-Regular.ttf from github.com/rastikerdar/vazirmatn.
 To check how drawings look before pushing, open them in a browser (headless Edge/Chrome
 `--screenshot` works) rather than guessing.
 
@@ -161,7 +173,9 @@ reloads. Records with pending local changes are kept.
 `node tools/content/content.mjs push ../content-work/<slug>` takes a backup and applies
 everything in one transaction, then renames `update.sql` to `applied-<date>.sql` so it can't
 be applied twice. Run `push` from the Bash tool (Git Bash), not PowerShell: there `bash` is WSL and
-can't find `backup-server.sh` from a Windows path. New collections: insert the `Collections` row by SQL
+can't find `backup-server.sh` from a Windows path. The backup's `pg_dump` over ssh normally takes ~10 s; it
+once stalled for 10+ minutes on macOS (2026-12-05: `.sql.gz.partial` stopped growing). Nothing is applied until the
+backup finishes, so kill the push, delete the `.partial` and run it again. New collections: insert the `Collections` row by SQL
 (CategoryId, Order, Title, Description, Starred, NumberOfItems 0), then `pull <Id>`. The user doesn't need to be asked first; tell them afterwards
 what changed and where the backup is.
 

@@ -260,7 +260,10 @@ async function add(dir, file, flag) {
   dir = path.resolve(dir)
   const front = path.resolve(BACKEND, '../LearningApp-frontend')
   const bundle = path.join(WORK, '.markdown.mjs')
-  execFileSync(process.execPath, [path.join(front, 'node_modules/esbuild/bin/esbuild'),
+  // bin/esbuild is a node script on Windows but the native binary on macOS/Linux
+  const esbuild = path.join(front, 'node_modules/esbuild/bin/esbuild')
+  const [cmd, pre] = process.platform === 'win32' ? [process.execPath, [esbuild]] : [esbuild, []]
+  execFileSync(cmd, [...pre,
     path.join(front, 'src/utils/markdown.ts'), '--bundle', '--platform=node', '--format=esm',
     '--loader:.vue=empty', '--log-level=error', `--outfile=${bundle}`])
   const { markdownToTiptap } = await import('file:///' + bundle.replace(/\\/g, '/') + '?' + Date.now())
