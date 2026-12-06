@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions options) : IdentityDbContext<User>(op
     public required DbSet<AttemptLog> AttemptLogs { get; set; }
     public required DbSet<ExcludedItem> ExcludedItems { get; set; }
     public required DbSet<AppSetting> AppSettings { get; set; }
+    public required DbSet<SharedItem> SharedItems { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -28,5 +29,8 @@ public class AppDbContext(DbContextOptions options) : IdentityDbContext<User>(op
         builder.Entity<ExcludedItem>().HasIndex(e => e.LearningItemId);
 
         builder.Entity<AppSetting>().HasKey(s => s.Key);
+
+        builder.Entity<SharedItem>().HasKey(s => s.Token);
+        builder.Entity<SharedItem>().HasIndex(s => s.LearningItemId).IsUnique();
     }
 }

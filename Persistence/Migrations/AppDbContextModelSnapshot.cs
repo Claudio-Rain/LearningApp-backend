@@ -271,6 +271,32 @@ namespace Persistence.Migrations
                     b.ToTable("Photo");
                 });
 
+            modelBuilder.Entity("Domain.SharedItem", b =>
+                {
+                    b.Property<string>("Token")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("CoverImage")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("CoverMimeType")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("DateCreated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LearningItemId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Token");
+
+                    b.HasIndex("LearningItemId")
+                        .IsUnique();
+
+                    b.ToTable("SharedItems");
+                });
+
             modelBuilder.Entity("Domain.User", b =>
                 {
                     b.Property<string>("Id")

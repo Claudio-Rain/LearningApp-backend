@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using API.Json;
 using API.Middleware;
+using API.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Persistence;
 
@@ -149,6 +150,8 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.MapControllers();
+// Shared cards (/s/{token}): index.html with the card's link-preview tags.
+app.MapSharePage();
 app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/).*$)}", "index.html", new StaticFileOptions
 {
     OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache",

@@ -113,6 +113,8 @@ public class LearningItemsController(AppDbContext context) : BaseApiController
     public async Task<IActionResult> DeleteLearningItem(string id)
     {
         await context.LearningItems.Where(i => i.Id == id).ExecuteDeleteAsync();
+        // Its public link goes with it.
+        await context.SharedItems.Where(s => s.LearningItemId == id).ExecuteDeleteAsync();
         return NoContent();
     }
 

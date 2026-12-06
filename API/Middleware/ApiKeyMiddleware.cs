@@ -20,7 +20,9 @@ public class ApiKeyMiddleware(RequestDelegate next, IConfiguration config, ILogg
     public async Task InvokeAsync(HttpContext context)
     {
         // Only the API is guarded; CORS preflights never carry custom headers.
-        if (!context.Request.Path.StartsWithSegments("/api") || HttpMethods.IsOptions(context.Request.Method))
+        // /api/public serves shared cards to anyone with the link (GET only).
+        if (!context.Request.Path.StartsWithSegments("/api") || HttpMethods.IsOptions(context.Request.Method)
+            || (context.Request.Path.StartsWithSegments("/api/public") && HttpMethods.IsGet(context.Request.Method)))
         {
             await next(context);
             return;
