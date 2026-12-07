@@ -1,0 +1,9 @@
+{
+  "name": "content-tools",
+  "private": true,
+  "type": "module",
+  "description": "Scripts for editing collections (content.mjs) and generating card audio (audio.mjs)",
+  "dependencies": {
+    "msedge-tts": "^2.0.0"
+  }
+}

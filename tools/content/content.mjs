@@ -236,7 +236,8 @@ function build(dir, args) {
     else if (opt.raw) {
       // Free-form edits: whatever was changed by hand in items.json (Title, Content, Difficulty...)
       set.push(`"Title"=${lit(it.Title)}`, titleSql(it.Title), `"Content"=${lit(JSON.stringify(it.Content))}::jsonb`,
-        `"Difficulty"=${Number(it.Difficulty)}`, `"Priority"=${Number(it.Priority)}`)
+        `"Difficulty"=${it.Difficulty == null ? 'NULL' : Number(it.Difficulty)}`,
+        `"Priority"=${it.Priority == null ? 'NULL' : Number(it.Priority)}`)
     }
     const pos = newPos[it.Position] ?? it.Position
     if (opt.order) set.push(`"Position"=${pos}`)

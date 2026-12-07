@@ -159,6 +159,17 @@ exist: `content-work/4-basics-4-1-pronouns-to-be-first-words/gen-img.mjs` does t
 To check how drawings look before pushing, open them in a browser (headless Edge/Chrome
 `--screenshot` works) rather than guessing.
 
+## Audio (spoken cards, to listen in the car or on a walk)
+Pilot 2026-12-06: `3.4 Romantic phrases`. Write `<dir>/audio.txt` (format at the top of
+`tools/content/audio.mjs`: `=== <pos>`, then `es:` / `fa:` / `fa-slow:` / `en:` lines and `pause: <s>`),
+then `node tools/content/audio.mjs <dir>` (Edge neural voices, free, no key; `npm i` in `tools/content`
+once), then `build --raw` and `push`. Each card gets an `audioClip` node (mp3 data URI, ~150 KB) at the top
+of its answer; the app plays it inline, and the headphones button on a collection plays them all in a row
+(lock screen controls) and downloads one mp3. `<dir>/audio/all.mp3` is the same file locally.
+The script is not the card read aloud: question in Spanish → `pause: 3` (time to answer) → the answer
+slow, then normal → a short word-by-word with each word in its own voice → the answer once more. 20-35 s.
+No tables, no formulas read as symbols. Edge's endpoint rejects custom SSML: pauses are silent MP3 frames.
+
 ## Splitting a card
 `split ../content-work/<slug> <position> <cards.md>`: the first card in the file replaces the
 original (same Id, so its study history stays), the rest go right after it, later cards move down.
