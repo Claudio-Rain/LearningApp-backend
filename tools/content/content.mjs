@@ -6,6 +6,7 @@
 //                                                     -> <dir>/update.sql + prints the new titles
 //   node content.mjs add <dir> <items.md>             -> new items from markdown ("=== <title>" per item)
 //   node content.mjs split <dir> <position> <cards.md> -> one card becomes several, right where it was
+//   node content.mjs summaries <dir>                -> <dir>/summaries.txt -> update.sql (share-picture answers)
 //   node content.mjs push <dir>                     -> backup-server.sh, then applies update.sql
 //
 // all.txt holds every item's translatable text as segments:
@@ -246,7 +247,7 @@ function build(dir, args) {
       if (segs.length) throw new Error(`${where}: ${segs.length} extra segments`)
       const content = { type: 'doc', content: [heading(LANGS[lang] || lang), ...blocks, heading('English'), ...it.Content.content] }
       title = `${tTitle} / ${it.Title}`
-      set.push(`"Title"=${lit(title)}`, titleSql(title), `"Content"=${lit(JSON.stringify(content))}::jsonb`)
+      set.push(`"Title"=${lit(title)}`, titleSql(title), `"Content"=${lit(JSON.stringify(content))}::jsonb`, `"ShareSummary"=NULL`)
     }
     else if (opt.raw) {
       // Free-form edits: whatever was changed by hand in items.json (Title, Content, Difficulty...)
@@ -255,7 +256,9 @@ function build(dir, args) {
       const front = frontSql(it)
       set.push(`"Title"=${lit(it.Title)}`, ...(front ? [front] : []), `"Content"=${lit(JSON.stringify(it.Content))}::jsonb`,
         `"Difficulty"=${it.Difficulty == null ? 'NULL' : Number(it.Difficulty)}`,
-        `"Priority"=${it.Priority == null ? 'NULL' : Number(it.Priority)}`)
+        `"Priority"=${it.Priority == null ? 'NULL' : Number(it.Priority)}`,
+        // As items.json has it: when an answer is rewritten, rewrite (or empty) its ShareSummary too.
+        `"ShareSummary"=${it.ShareSummary ? lit(it.ShareSummary) : 'NULL'}`)
     }
     const pos = newPos[it.Position] ?? it.Position
     if (opt.order) set.push(`"Position"=${pos}`)
@@ -346,7 +349,7 @@ async function split(dir, posArg, file) {
   const [first, ...rest] = parts
   let out = 'BEGIN;\n'
   out += `UPDATE "LearningItems" SET "Position"="Position"+${rest.length}, "LastModified"=${lit(now)} WHERE "CollectionId"=${lit(col.id)} AND "Position">${pos};\n`
-  out += `UPDATE "LearningItems" SET "Title"=${lit(first.title)}, ${titleSql(first.title)}, "Content"=${lit(JSON.stringify(first.content))}::jsonb, "LastModified"=${lit(now)}${first.diff ? `, "Difficulty"=${Number(first.diff)}` : ''} WHERE "Id"=${lit(orig.Id)};\n`
+  out += `UPDATE "LearningItems" SET "Title"=${lit(first.title)}, ${titleSql(first.title)}, "Content"=${lit(JSON.stringify(first.content))}::jsonb, "ShareSummary"=NULL, "LastModified"=${lit(now)}${first.diff ? `, "Difficulty"=${Number(first.diff)}` : ''} WHERE "Id"=${lit(orig.Id)};\n`
   rest.forEach((it, i) => { out += insertSql(col, it, pos + 1 + i, now) })
   checkDiagrams(dir, parts.map((p, i) => ({ Position: pos + i, Content: p.content })))
   out += `UPDATE "Collections" SET "NumberOfItems"=(select count(*) from "LearningItems" where "CollectionId"=${lit(col.id)}), "LastModified"=${lit(now)} WHERE "Id"=${lit(col.id)};\nCOMMIT;\n`
@@ -406,6 +409,32 @@ function remove(dir, list) {
   console.log(`${gone.length} to delete, ${pos} remain -> update.sql (run push)`)
 }
 
+// The "With answer" share picture's text, written ahead so sharing costs no API call.
+// <dir>/summaries.txt: "=== <position>" then 2-4 short plain lines (<= 50 words, the card's
+// language, no markdown). Only the listed items change.
+function summaries(dir) {
+  if (!dir) throw new Error('usage: summaries <dir>')
+  dir = path.resolve(dir)
+  const col = JSON.parse(fs.readFileSync(path.join(dir, 'collection.json'), 'utf8'))
+  const items = JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8'))
+  const byPos = new Map(items.map(i => [String(i.Position), i]))
+  const now = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 19) + '-03:00'
+  let out = 'BEGIN;\n', n = 0
+  for (const block of fs.readFileSync(path.join(dir, 'summaries.txt'), 'utf8').split(/^=== /m).slice(1)) {
+    const [pos, ...rest] = block.split('\n')
+    const it = byPos.get(pos.trim())
+    if (!it) throw new Error(`summaries.txt: no item at position ${pos.trim()}`)
+    const lines = rest.map(l => l.trim()).filter(Boolean)
+    if (lines.length < 1 || lines.length > 4) throw new Error(`position ${pos.trim()}: ${lines.length} lines (want 1-4)`)
+    // LastModified moves so the app's pull takes the new value.
+    out += `UPDATE "LearningItems" SET "ShareSummary"=${lit(lines.join('\n'))}, "LastModified"=${lit(now)} WHERE "Id"=${lit(it.Id)};\n`
+    n++
+  }
+  out += 'COMMIT;\n'
+  fs.writeFileSync(path.join(dir, 'update.sql'), out)
+  console.log(`${col.title}: ${n} summaries -> update.sql (run push)`)
+}
+
 // The local copy (LearningApp-backend/docker-compose.yml) to preview changes before production.
 const LOCAL_CONTAINER = 'learningapp-backend-postgres-1'
 
@@ -435,6 +464,7 @@ try {
   else if (cmd === 'add') await add(a, rest[0], rest[1])
   else if (cmd === 'split') await split(a, rest[0], rest[1])
   else if (cmd === 'remove') remove(a, rest[0])
+  else if (cmd === 'summaries') summaries(a)
   else if (cmd === 'push') push(a, rest)
   else { console.log('usage: pull "<title>" | build <dir> [--lang fa] [--order ...] [--raw] | add <dir> <items.md> | push <dir>'); process.exit(1) }
 } catch (e) { console.error('ERROR: ' + e.message); process.exit(1) }

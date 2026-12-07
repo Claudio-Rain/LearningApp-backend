@@ -17,6 +17,10 @@ public class LearningItem : Entity
     // Place in the collection's custom order (ascending, fractional so a move
     // rewrites only the moved item); null until the collection is reordered.
     public double? Position { get; set; }
+    // The answer cut to 2-4 lines ("\n" between them) for the "With answer"
+    // share picture. Written ahead by content.mjs so sharing costs no API call;
+    // cleared whenever the content changes, so it's never stale.
+    public string? ShareSummary { get; set; }
     public required string DateCreated { get; set; }
     public required string LastModified { get; set; }
 }

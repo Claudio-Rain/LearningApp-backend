@@ -45,6 +45,8 @@ Write them in markdown in one file, each item starting with `=== <title>`, then
 that matches exactly wins over partial matches). It converts with the app's own converter
 (`LearningApp-frontend/src/utils/markdown.ts`), so the result is exactly what the app makes from
 Claude's answers. What renders:
+- No `$$…$$` block math inside a callout: the app's editor drops the whole callout on its next save (2026-12-07,
+  mass-number card). Put the formula right after the callout.
 - `> [!tag] Title` callouts. Tags: definition, theorem/key/rule, tip/intuition, warning/pitfall/mistake,
   example, summary/tldr, note/info (Spanish tags work too). Code blocks inside a callout are fine.
 - ```` ```csharp ```` code, ```` ```mermaid ```` diagrams, ```` ```plot ```` interactive plots
@@ -89,8 +91,12 @@ and to cards being rewritten, in every domain.
   `\displaystyle` (user screenshots 2026-12-02). Keep the formula Persian-free and label it in a normal paragraph
   below ("$2.5$ = عدد، $\text{m}$ = یکا"); write `V(\text{الماس})`, not `V_{\text{الماس}}`. A plain
   normal-size `\text{اندازه}` in a formula is fine.
-- **Connect cards.** If the idea already appeared ("the projection is the shadow from the dot
-  product card"), say so.
+- **Every card stands alone: no pointers to other cards.** No "(card 1)", "previous/next card", "see the
+  X card/collection", "as in 1.2" (user, 2026-12-07: "desconcentra bastante"; all ~40 were removed). Cards
+  are studied shuffled. If an idea from elsewhere is needed, say it here in one plain line ("the
+  projection is a shadow: …") instead of pointing at it.
+- **One question per card.** Don't pad an answer with a neighbouring concept (isotopes inside "what is the
+  mass number?"): that's its own card. The first line answers exactly what the title asks.
 - **Visuals explain themselves.** Nothing drawn without a label saying what it is (an unlabeled
   shaded rectangle was rejected: "alguien lo ve y dice qué onda"). Put values on the arrows and
   round them so the arithmetic shown adds up (3 × 0.81 = 2.43, not 2.44).
@@ -173,6 +179,17 @@ Concept sets (CCA-F D1, 2026-12-06, English as the user chose, `--en-voice en-US
 `pause: 3` → the answer spoken in 4-7 sentences, code described in words, traps named. Practice cards:
 the case + options A-D read out (they live in the rich title, `TitleContent`, not in `Title`) → `pause: 6` →
 "The answer is C" + why the others fail. 40-60 s each.
+
+## Share summaries (the "With answer" share picture)
+Share → As image → With answer draws the question plus `ShareSummary`: 2-4 lines, ≤ 65 words, the card's
+language, no markdown/LaTeX. A quick card: the reader leaves with the concept, not new questions. Every
+term explained in plain words ("stdio: the server runs on your own computer…", never a bare "stdio: local");
+each line a complete idea. Too much → fewer ideas, well explained.
+"term: explanation" draws the term (≤ 5 words, no ";") in bold accent; one last line "→ takeaway" goes
+in a tinted box. Start lines with Latin text (Persian after it) so they read left to right. Written here so the app spends no API
+key; a card without one falls back to Haiku. Write `<dir>/summaries.txt` (`=== <pos>` then the lines),
+`summaries <dir>`, `push`. Content rewrites (`build --lang`, `split`) empty it; `build --raw` writes
+`ShareSummary` from items.json, so when you rewrite an answer, rewrite its summary there too.
 
 ## Splitting a card
 `split ../content-work/<slug> <position> <cards.md>`: the first card in the file replaces the
