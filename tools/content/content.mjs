@@ -47,6 +47,21 @@ const titleDoc = title => ({
 })
 const titleSql = title => `"TitleContent"=${lit(JSON.stringify(titleDoc(title)))}::jsonb`
 
+// Does the item's rich title still say what its plain Title says? (Then it was not edited.)
+// The front often holds more than the Title (answer options, the exercise's data), so it is
+// kept as long as every " / " part of the Title still appears in it.
+const keepsFront = it => {
+  if (!it.TitleContent?.content) return false
+  const text = n => n.type === 'text' ? n.text : n.attrs?.latex != null ? `$${n.attrs.latex}$` : (n.content || []).map(text).join(' ')
+  const norm = s => s.replace(/\s+/g, ' ').trim()
+  const front = norm(text(it.TitleContent))
+  return it.Title.split(' / ').every(part => front.includes(norm(part)))
+}
+// The SET part for the front: kept as it is when untouched (or when the item never had a
+// rich title: the app then shows the plain one), rebuilt from the Title when it was edited.
+const frontSql = it =>
+  !it.TitleContent ? null : keepsFront(it) ? `"TitleContent"=${lit(JSON.stringify(it.TitleContent))}::jsonb` : titleSql(it.Title)
+
 const sql = (query, extraArgs = '-At') =>
   execFileSync('ssh', ['-o', 'BatchMode=yes', SSH, `${PSQL} ${extraArgs}`], { input: query, encoding: 'utf8', maxBuffer: 1 << 28 })
 const lit = s => { if (s.includes('$Q$')) throw new Error('$Q$ in text'); return '$Q$' + s + '$Q$' }
@@ -235,7 +250,10 @@ function build(dir, args) {
     }
     else if (opt.raw) {
       // Free-form edits: whatever was changed by hand in items.json (Title, Content, Difficulty...)
-      set.push(`"Title"=${lit(it.Title)}`, titleSql(it.Title), `"Content"=${lit(JSON.stringify(it.Content))}::jsonb`,
+      // The rich title (the card's front: answer options, lists) is rebuilt only when the plain
+      // Title no longer matches it; rebuilding an untouched one flattened its option lists.
+      const front = frontSql(it)
+      set.push(`"Title"=${lit(it.Title)}`, ...(front ? [front] : []), `"Content"=${lit(JSON.stringify(it.Content))}::jsonb`,
         `"Difficulty"=${it.Difficulty == null ? 'NULL' : Number(it.Difficulty)}`,
         `"Priority"=${it.Priority == null ? 'NULL' : Number(it.Priority)}`)
     }

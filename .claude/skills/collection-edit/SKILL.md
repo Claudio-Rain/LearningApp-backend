@@ -169,6 +169,10 @@ of its answer; the app plays it inline, and the headphones button on a collectio
 The script is not the card read aloud: question in Spanish → `pause: 3` (time to answer) → the answer
 slow, then normal → a short word-by-word with each word in its own voice → the answer once more. 20-35 s.
 No tables, no formulas read as symbols. Edge's endpoint rejects custom SSML: pauses are silent MP3 frames.
+Concept sets (CCA-F D1, 2026-12-06, English as the user chose, `--en-voice en-US-AndrewNeural`): question →
+`pause: 3` → the answer spoken in 4-7 sentences, code described in words, traps named. Practice cards:
+the case + options A-D read out (they live in the rich title, `TitleContent`, not in `Title`) → `pause: 6` →
+"The answer is C" + why the others fail. 40-60 s each.
 
 ## Splitting a card
 `split ../content-work/<slug> <position> <cards.md>`: the first card in the file replaces the
