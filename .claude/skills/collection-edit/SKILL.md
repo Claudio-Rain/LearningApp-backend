@@ -115,8 +115,9 @@ and to cards being rewritten, in every domain.
   ("How do you get the latest order of each customer?" → `ROW_NUMBER` in T-SQL), not dialect trivia, and no
   "vs other DBs" notes (the old set had them on 20 of 30 cards). One shared sample schema (`Customers`, `Orders`)
   so the cards connect. Mention another engine in one line only where people expect it (`TOP` vs `LIMIT`).
-- **Languages / idioms:** plain words = what it means, the situation you'd say it in, an
-  example; the literal meaning or grammar after. The existing rules still hold (options on the
+- **Languages / idioms:** NO "In plain words" callout (user, 2026-12-08, Persian `3.1 Pronouns`: "confunde,
+  quieres saber la respuesta al principio"). The back opens with the word/phrase itself, then word by word,
+  then the literal meaning or grammar in one short line. One word per card ("we" and "they" apart; user 2026-12-08). The existing rules still hold (options on the
   front and the answer only on the back, Spanish gloss for uncommon English, light-romantic
   Persian pictures).
 - **Trading:** plain words = what it tells you about the market and what you'd do with it; then
