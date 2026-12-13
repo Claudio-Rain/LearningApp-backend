@@ -166,6 +166,14 @@ exist: `content-work/4-basics-4-1-pronouns-to-be-first-words/gen-img.mjs` does t
 To check how drawings look before pushing, open them in a browser (headless Edge/Chrome
 `--screenshot` works) rather than guessing.
 
+## Persian "Write it" cards (4.x, 2026-12-12)
+Each card: front = plain keyboard; back = word, letter table, keyboard with numbered keys, Spanish
+sound-alike picture ("truco"), note, `drawPad`; plus a ≤10 s audio clip (`es: ¿"x" en persa?` →
+`pause: 1.5` → `fa-slow` → `pause: 0.3` → `fa`; user rejected 30 s). Pipeline in `content-work/say-it-short`:
+`new/mkmd.mjs` (word list → markdown, letter shapes computed) → `add` → push → pull →
+`node kb2.mjs <words…>` (keyboard SVGs, handles spaces/half-spaces) → `node new/finish.mjs <dir>`
+(run from content-work; mnemonic SVGs live in its `S` map) → audio.txt + `audio.mjs` → `build --raw` → push → font fix.
+
 ## Audio (spoken cards, to listen in the car or on a walk)
 Pilot 2026-12-06: `3.4 Romantic phrases`. Write `<dir>/audio.txt` (format at the top of
 `tools/content/audio.mjs`: `=== <pos>`, then `es:` / `fa:` / `fa-slow:` / `en:` lines and `pause: <s>`),
