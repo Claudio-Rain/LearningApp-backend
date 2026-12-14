@@ -14,6 +14,21 @@ public class AppDbContext(DbContextOptions options) : IdentityDbContext<User>(op
     public required DbSet<ExcludedItem> ExcludedItems { get; set; }
     public required DbSet<AppSetting> AppSettings { get; set; }
     public required DbSet<SharedItem> SharedItems { get; set; }
+    public required DbSet<Deletion> Deletions { get; set; }
+
+    /// <summary>
+    /// The tables devices keep a copy of. Each has an "UpdatedAt" the database
+    /// sets on every insert and update, and its deletes are logged in Deletions
+    /// (triggers in the SyncChangeTracking migration), so a device can ask for
+    /// only what changed since it last synced.
+    /// </summary>
+    public static readonly Type[] SyncedTypes =
+    [
+        typeof(Category), typeof(Collection), typeof(LearningItem), typeof(CardProgress),
+        typeof(AttemptLog), typeof(ExcludedItem), typeof(AppSetting),
+    ];
+
+    public const string UpdatedAt = "UpdatedAt";
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -32,5 +47,18 @@ public class AppDbContext(DbContextOptions options) : IdentityDbContext<User>(op
 
         builder.Entity<SharedItem>().HasKey(s => s.Token);
         builder.Entity<SharedItem>().HasIndex(s => s.LearningItemId).IsUnique();
+
+        // A shadow property: the database owns it (default + trigger), EF never
+        // writes it, and it stays out of the JSON the API sends.
+        foreach (var type in SyncedTypes)
+        {
+            builder.Entity(type).Property<DateTimeOffset>(UpdatedAt)
+                .HasDefaultValueSql("clock_timestamp()")
+                .ValueGeneratedOnAddOrUpdate();
+            builder.Entity(type).HasIndex(UpdatedAt);
+        }
+
+        builder.Entity<Deletion>().Property(d => d.DeletedAt).HasDefaultValueSql("clock_timestamp()");
+        builder.Entity<Deletion>().HasIndex(d => d.DeletedAt);
     }
 }

@@ -28,11 +28,18 @@ namespace Persistence.Migrations
                     b.Property<string>("Key")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.Property<JsonDocument>("Value")
                         .IsRequired()
                         .HasColumnType("jsonb");
 
                     b.HasKey("Key");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.ToTable("AppSettings");
                 });
@@ -60,9 +67,16 @@ namespace Persistence.Migrations
                         .HasColumnType("text")
                         .HasJsonPropertyName("learning_item_id");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LearningItemId");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.ToTable("AttemptLogs");
                 });
@@ -90,6 +104,11 @@ namespace Persistence.Migrations
                         .HasColumnType("integer")
                         .HasJsonPropertyName("total_attempts");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.Property<double>("WeightedAttempts")
                         .HasColumnType("double precision")
                         .HasJsonPropertyName("weighted_attempts");
@@ -97,6 +116,8 @@ namespace Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LearningItemId");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.ToTable("CardProgress");
                 });
@@ -133,7 +154,14 @@ namespace Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.ToTable("Categories");
                 });
@@ -173,11 +201,46 @@ namespace Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ParentId");
 
+                    b.HasIndex("UpdatedAt");
+
                     b.ToTable("Collections");
+                });
+
+            modelBuilder.Entity("Domain.Deletion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("DeletedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<string>("RowId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TableName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.ToTable("Deletions");
                 });
 
             modelBuilder.Entity("Domain.ExcludedItem", b =>
@@ -197,9 +260,16 @@ namespace Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LearningItemId");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.ToTable("ExcludedItems");
                 });
@@ -243,9 +313,16 @@ namespace Persistence.Migrations
                     b.Property<JsonDocument>("TitleContent")
                         .HasColumnType("jsonb");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CollectionId");
+
+                    b.HasIndex("UpdatedAt");
 
                     b.ToTable("LearningItems");
                 });
