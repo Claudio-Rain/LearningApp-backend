@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Domain;
 using Microsoft.EntityFrameworkCore;
@@ -143,16 +144,17 @@ public sealed partial class StudyTools
     [Description("How the user's practice is going: cards answered per day with the share right, the current mix of new/weak/fair/good/mastered cards, the day streak, and the weakest practiced cards.")]
     public static async Task<string> GetProgress(
         AppDbContext db,
-        [Description("Collection ids (sub-collections included). Leave empty for everything.")] string[]? collectionIds = null,
+        [Description("Collection id(s), sub-collections included: one id, a list, or ids separated by commas. Leave empty for everything.")] JsonElement? collectionIds = null,
+        [Description("Same as collectionIds, for a single id.")] string? collectionId = null,
         [Description("How many days back to show (1-60).")] int days = 7,
         CancellationToken ct = default)
     {
         days = Math.Clamp(days, 1, 60);
         var excluded = await ExcludedIds(db, ct);
         var itemsQuery = db.LearningItems.AsNoTracking();
-        if (collectionIds is { Length: > 0 })
+        if (Ids(collectionIds, collectionId) is { } wanted)
         {
-            var scope = await WithDescendants(db, collectionIds, ct);
+            var scope = await WithDescendants(db, wanted, ct);
             itemsQuery = itemsQuery.Where(i => scope.Contains(i.CollectionId));
         }
         var items = await itemsQuery.Select(i => new { i.Id, i.Title }).ToListAsync(ct);

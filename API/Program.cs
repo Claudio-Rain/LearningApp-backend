@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using API.Json;
 using API.Middleware;
 using API.Sharing;
@@ -166,7 +166,9 @@ if (builder.Configuration["Mcp:Key"] is { Length: >= 16 } mcpKey)
     app.MapMcp($"/mcp/{mcpKey}");
 // Shared cards (/s/{token}): index.html with the card's link-preview tags.
 app.MapSharePage();
-app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/).*$)}", "index.html", new StaticFileOptions
+// /.well-known stays a 404 too: chat apps connecting to the MCP endpoint
+// probe it for OAuth settings, and must not get the web app's HTML instead.
+app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|\\.well-known/).*$)}", "index.html", new StaticFileOptions
 {
     OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache",
 });
