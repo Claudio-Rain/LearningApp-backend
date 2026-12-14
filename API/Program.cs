@@ -96,6 +96,16 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"));
 });
 
+// Practice from chat apps (Claude, ChatGPT, any MCP client) over Streamable
+// HTTP. Stateless: every request stands alone, nothing kept in the 256 MB.
+builder.Services.AddMcpServer(o =>
+    {
+        o.ServerInfo = new() { Name = "learningapp", Title = "Learning App flashcards", Version = "1.0.0" };
+        o.ServerInstructions = API.Mcp.StudyTools.Instructions;
+    })
+    .WithHttpTransport(o => o.Stateless = true)
+    .WithTools<API.Mcp.StudyTools>();
+
 builder.Services.AddCors();
 builder.Services.AddTransient<ExceptionMiddleware>();
 
@@ -150,6 +160,10 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.MapControllers();
+// The MCP endpoint lives at /mcp/<Mcp:Key>: chat apps connect with no login,
+// so the secret is the URL itself. No key configured, no endpoint.
+if (builder.Configuration["Mcp:Key"] is { Length: >= 16 } mcpKey)
+    app.MapMcp($"/mcp/{mcpKey}");
 // Shared cards (/s/{token}): index.html with the card's link-preview tags.
 app.MapSharePage();
 app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/).*$)}", "index.html", new StaticFileOptions
