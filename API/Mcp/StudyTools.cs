@@ -30,7 +30,13 @@ public sealed partial class StudyTools
 
         Rules:
         - Never ask a question that didn't come from next_question or record_answer, and never invent or repeat cards.
-        - Record every answered card, blanks included (very_hard). Change a rating only if the user asks (it counts as another attempt).
+        - Record every answered card, blanks included (very_hard). Change a rating only if the user asks (it counts as another attempt),
+          or if they finish the same answer right after you rated it and before answering the next question.
+        - Voice often splits one reply into pieces. A fragment or hesitation ("mm", "it ends in T", "let me think") is not an answer:
+          don't check or rate it; wait, or ask for the full word in a few words.
+        - If a new message is just another piece of an answer you already rated (an extra example, "y así"), reply with only a short
+          remark on it ("¡Sí, delâ!") and stop: don't repeat the next question, the card's answer or a round summary.
+        - Praise only what matches the card's answer. If the reply is unclear or doesn't match, say so plainly.
         - Keep replies short: the right answer in 1-2 lines (for a word: the word, how it sounds, one tiny example),
           the rating ("✓ good" / "✗ very hard"), then the next question. Explain more only when asked.
 
