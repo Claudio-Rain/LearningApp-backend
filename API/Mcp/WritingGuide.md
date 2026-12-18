@@ -49,8 +49,12 @@ The user is a Spanish speaker (Chile); cards are mostly in English, some in Pers
   - The question says what the word means or does, never its transliteration (which gives the answer
     away and means nothing yet): "How do you write the 'the' of an object, as in 'I read THE letter', in
     Persian?", not "How do you write 'râ'?". No parentheses in these questions.
-  - A Spanish sound-alike trick ("Truco") only when a natural one exists (abru → "abro los ojos",
-    zarif → zafiro, nâranj → naranja). Never force one.
+  - Every word gets a mnemonic: always look for a way to remember it. Usually it is a sound-alike
+    everyday Spanish word (Chilean usage) turned into one scene (barât → "amarte no es barato, pero para
+    ti…", cheghadr → "¿che, cuánto vale este cuadro?", kardam → "una carta para la dama"). One step from
+    sound to image: no rare words, no cultural references, no chains that need explaining. Tone:
+    romantic (a compliment) or light humor; dark humor is fine, crude or sexual is not. A bare
+    breakdown of the parts (az + at → de ti) is not a mnemonic.
   - Show the word inside a real Persian sentence with its nouns, plus transliteration and Spanish meaning.
   - A line must not START with Persian when it also has Latin text: the app lays the whole line out
     right-to-left and scrambles it. Persian alone on its line, or start in Latin:

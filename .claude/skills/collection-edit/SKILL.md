@@ -168,7 +168,7 @@ To check how drawings look before pushing, open them in a browser (headless Edge
 
 ## Persian "Write it" cards (4.x, 2026-12-12)
 Each card: front = plain keyboard; back = word, letter table, keyboard with numbered keys, Spanish
-sound-alike picture ("truco"), note, `drawPad`; plus a ≤10 s audio clip (`es: ¿"x" en persa?` →
+mnemonic picture, note, `drawPad`; plus a ≤10 s audio clip (`es: ¿"x" en persa?` →
 `pause: 1.5` → `fa-slow` → `pause: 0.3` → `fa`; user rejected 30 s). Pipeline in `content-work/say-it-short`:
 `new/mkmd.mjs` (word list → markdown, letter shapes computed) → `add` → push → pull →
 `node kb2.mjs <words…>` (keyboard SVGs, handles spaces/half-spaces) → `node new/finish.mjs <dir>`
