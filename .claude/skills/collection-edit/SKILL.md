@@ -157,6 +157,10 @@ by hand as text and stored in the card as an `image` node whose `src` is
 For motion, use SMIL tags (`<animate>`, `<animateTransform>`, `<animateMotion>`), not CSS keyframes:
 the app spots `<animate` in the SVG (`src/utils/animatedSvg.ts`) and shows it inline with
 play/pause, start over and a timeline (`AnimatedSvg.vue`); it plays twice, then rests on the last frame.
+Steps in order (`begin="1.2s"`, `<set>`, `fill="freeze"`) make a "timeline" picture: the cycle runs until the
+last step ends and the whole picture restarts (since 2026-12-18; before, the player cut at the longest `dur` and
+the pictures jumped). Pictures without offsets loop each animation on its own, as before.
+Bilingual (fa/en) cards get the picture twice, labelled in each half's language: model `content-work/chem3-img/gen2.mjs`.
 Persian text in an SVG: an `<img>` can't use the page's fonts, so Windows drew it in Segoe UI (thin,
 odd digits; user compared with Mac 2026-12-04). After pushing new pictures, run
 `node embed-fa-font.mjs --write` in `content-work/fonttool` and push `../fix-fa-font`: it embeds a tiny
